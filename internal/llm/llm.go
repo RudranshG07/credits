@@ -242,3 +242,26 @@ func truncate(s string, n int) string {
 	}
 	return s[:n] + "..."
 }
+
+// FromEnv builds a client from LLM_PROVIDER, LLM_API_KEY, LLM_MODEL,
+// LLM_BASE_URL, LLM_CACHE_DIR and LLM_CONCURRENCY.
+func FromEnv(get func(key, def string) string) (*Client, error) {
+	name := get("LLM_PROVIDER", "groq")
+	p, ok := Providers[name]
+	if !ok {
+		return nil, fmt.Errorf("unknown LLM_PROVIDER %q (groq, xai, gemini, openrouter)", name)
+	}
+	if m := get("LLM_MODEL", ""); m != "" {
+		p.Model = m
+	}
+	if u := get("LLM_BASE_URL", ""); u != "" {
+		p.BaseURL = u
+	}
+	key := get("LLM_API_KEY", "")
+	if key == "" {
+		return nil, errors.New("LLM_API_KEY is not set")
+	}
+	n := 4
+	fmt.Sscan(get("LLM_CONCURRENCY", "4"), &n)
+	return New(p, key, get("LLM_CACHE_DIR", "data/llm-cache"), n), nil
+}
