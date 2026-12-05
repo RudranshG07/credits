@@ -7,8 +7,10 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
 	"strings"
 	"sync"
 	"time"
@@ -143,12 +145,30 @@ func (c *Chain) Publish(topic hiero.TopicID, msg []byte) (string, uint64, error)
 	return resps[0].TransactionID.String(), rec.TopicSequenceNumber, nil
 }
 
+// Balance reads an account's HBAR balance from the public mirror node; the
+// network no longer answers balance queries directly.
 func (c *Chain) Balance(id hiero.AccountID) (hiero.Hbar, error) {
-	b, err := hiero.NewAccountBalanceQuery().SetAccountID(id).Execute(c.Client)
+	host := "https://testnet.mirrornode.hedera.com"
+	if c.Network == "mainnet" {
+		host = "https://mainnet-public.mirrornode.hedera.com"
+	}
+	resp, err := (&http.Client{Timeout: 20 * time.Second}).Get(host + "/api/v1/accounts/" + id.String())
 	if err != nil {
 		return hiero.Hbar{}, err
 	}
-	return b.Hbars, nil
+	defer resp.Body.Close()
+	var body struct {
+		Balance struct {
+			Balance int64 `json:"balance"`
+		} `json:"balance"`
+	}
+	if resp.StatusCode != http.StatusOK {
+		return hiero.Hbar{}, fmt.Errorf("mirror node: account %s: %s", id, resp.Status)
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
+		return hiero.Hbar{}, err
+	}
+	return hiero.HbarFromTinybar(body.Balance.Balance), nil
 }
 
 // Leg is one credit in a split: Tinybar goes to Account.

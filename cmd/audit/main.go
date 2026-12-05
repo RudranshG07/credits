@@ -14,9 +14,11 @@ import (
 
 	"github.com/RudranshG07/some/internal/audit"
 	"github.com/RudranshG07/some/internal/chain"
+	"github.com/RudranshG07/some/internal/config"
 )
 
 func main() {
+	config.LoadDotenv(".env", ".env.local")
 	topic := flag.String("topic", os.Getenv("HCS_TOPIC"), "HCS topic id holding Credits receipts")
 	network := flag.String("network", "testnet", "testnet or mainnet")
 	flag.Parse()
