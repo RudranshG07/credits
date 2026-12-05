@@ -1,0 +1,7 @@
+[
+  { "id": "labtest",      "name": "SoundLab Bench", "url": "${SOURCES_URL}/labtest" },
+  { "id": "pricehistory", "name": "PriceTrail",     "url": "${SOURCES_URL}/pricehistory" },
+  { "id": "reviews",      "name": "ReviewDigest",   "url": "${SOURCES_URL}/reviews" },
+  { "id": "deals",        "name": "DealPulse",      "url": "${SOURCES_URL}/deals" },
+  { "id": "toppicks",     "name": "TopPicks Daily", "url": "${SOURCES_URL}/toppicks" }
+]
