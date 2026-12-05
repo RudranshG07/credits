@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"strings"
@@ -38,6 +39,42 @@ type Agent struct {
 	TinybarPerUSD int64
 	// MarketURL is the storefront that lists products for a request.
 	MarketURL string
+	// When the wallet falls below MinTinybar, the treasury sends it TopUpTinybar.
+	MinTinybar, TopUpTinybar int64
+
+	topMu     sync.Mutex
+	lastTopUp time.Time
+}
+
+// topUp refills the agent wallet from the treasury when it runs low, so
+// visitors cannot drain it. The mirror node lags a few seconds behind
+// consensus, so it waits between top-ups instead of trusting a stale balance.
+func (a *Agent) topUp(ctx context.Context, emit Emit) {
+	if a.TopUpTinybar <= 0 || a.Chain.Dry {
+		return
+	}
+	a.topMu.Lock()
+	defer a.topMu.Unlock()
+	if time.Since(a.lastTopUp) < 2*time.Minute {
+		return
+	}
+	bal, err := a.Chain.Balance(a.Wallet.ID)
+	if err != nil {
+		slog.Warn("wallet balance", "err", err)
+		return
+	}
+	if bal.AsTinybar() >= a.MinTinybar {
+		return
+	}
+	leg := chain.Leg{Account: a.Wallet.ID, ID: a.Wallet.ID.String(), Tinybar: a.TopUpTinybar, Role: "topup", Label: "Agent wallet"}
+	tx, err := a.Chain.ExecuteSplit(ctx, a.Chain.Operator, []chain.Leg{leg}, "Credits: agent wallet top-up")
+	if err != nil {
+		slog.Error("wallet top-up", "err", err)
+		return
+	}
+	a.lastTopUp = time.Now()
+	slog.Info("wallet topped up", "from", bal.String(), "tx", tx)
+	emit(engine.Event{Type: "topup", Data: map[string]any{"tinybar": a.TopUpTinybar, "tx": tx, "url": a.Chain.HashScanTx(tx)}})
 }
 
 // NotShoppable is returned when the request is not something the store sells;
@@ -185,6 +222,7 @@ func (a *Agent) Shop(ctx context.Context, request string, excluded []string, emi
 		ex[id] = true
 	}
 	emit(engine.Event{Type: "start", Data: map[string]any{"request": request, "excluded": excluded}})
+	a.topUp(ctx, emit)
 
 	mk, err := a.Market(ctx, request)
 	if err != nil {
