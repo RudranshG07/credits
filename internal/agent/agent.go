@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"strings"
 	"sync"
+	"time"
 
 	hiero "github.com/hiero-ledger/hiero-sdk-go/v2/sdk"
 
@@ -19,6 +20,7 @@ import (
 	"github.com/RudranshG07/some/internal/config"
 	"github.com/RudranshG07/some/internal/engine"
 	"github.com/RudranshG07/some/internal/guard"
+	"github.com/RudranshG07/some/internal/market"
 	"github.com/RudranshG07/some/internal/store"
 	"github.com/RudranshG07/some/internal/x402"
 )
@@ -34,6 +36,45 @@ type Agent struct {
 	Store    *store.Store
 	// Demo pricing: testnet tinybars per US dollar of list price.
 	TinybarPerUSD int64
+	// MarketURL is the storefront that lists products for a request.
+	MarketURL string
+}
+
+// NotShoppable is returned when the request is not something the store sells;
+// the message is meant for the user.
+type NotShoppable struct{ Reply string }
+
+func (e *NotShoppable) Error() string { return e.Reply }
+
+// Market asks the storefront which products fit the request.
+func (a *Agent) Market(ctx context.Context, request string) (*market.Market, error) {
+	ctx, cancel := context.WithTimeout(ctx, 90*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, a.MarketURL+"?q="+url.QueryEscape(request), nil)
+	if err != nil {
+		return nil, err
+	}
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("storefront: %w", err)
+	}
+	defer resp.Body.Close()
+	var m market.Market
+	if resp.StatusCode != http.StatusOK {
+		var e struct{ Error string }
+		_ = json.NewDecoder(resp.Body).Decode(&e)
+		return nil, fmt.Errorf("storefront: %s %s", resp.Status, e.Error)
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&m); err != nil {
+		return nil, fmt.Errorf("storefront: %w", err)
+	}
+	if !m.Shoppable {
+		return nil, &NotShoppable{Reply: m.Reply}
+	}
+	if len(m.Products) < 2 {
+		return nil, fmt.Errorf("storefront: no products for this request")
+	}
+	return &m, nil
 }
 
 type Purchase struct {
@@ -145,16 +186,24 @@ func (a *Agent) Shop(ctx context.Context, request string, excluded []string, emi
 	}
 	emit(engine.Event{Type: "start", Data: map[string]any{"request": request, "excluded": excluded}})
 
+	mk, err := a.Market(ctx, request)
+	if err != nil {
+		return nil, err
+	}
+	emit(engine.Event{Type: "market", Data: map[string]any{"store": mk.Store, "category": mk.Category, "products": mk.Products}})
+
 	sources := a.Research(ctx, request, ex, emit)
 	if len(sources) == 0 {
 		return nil, fmt.Errorf("no research could be bought")
 	}
 
-	candidates := catalog.Products
+	candidates := mk.Products
 	termsFor := func(p catalog.Product) engine.Terms {
-		return engine.DefaultTerms(int64(p.PriceUSD)*a.TinybarPerUSD, catalog.Merchants[p.Merchant].CommissionBps)
+		return engine.DefaultTerms(int64(p.PriceUSD*float64(a.TinybarPerUSD)), market.CommissionBps)
 	}
-	out, err := a.Engine.Run(ctx, request, candidates, sources, termsFor, a.Accounts, excluded, emit)
+	accounts := a.Accounts
+	accounts.MerchantName = mk.Store
+	out, err := a.Engine.Run(ctx, request, candidates, sources, termsFor, accounts, excluded, emit)
 	if err != nil {
 		return nil, err
 	}

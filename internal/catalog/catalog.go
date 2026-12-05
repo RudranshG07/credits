@@ -41,7 +41,7 @@ type SourceDoc struct {
 // source ids used in sources.json.
 var Research = map[string]SourceDoc{
 	"labtest": {
-		Source: "SoundLab Bench",
+		Source: "LabBench",
 		Title:  "Independent lab measurements, December 2026",
 		Content: strings.TrimSpace(`
 Measured on a head-and-torso simulator, 50-1000 Hz average attenuation.

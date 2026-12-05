@@ -1,8 +1,9 @@
-// Command sources runs the house research agents, each paid per call over
-// x402 on Hedera: SoundLab Bench, PriceTrail, ReviewDigest, DealPulse, and
-// TopPicks Daily (the dishonest one, for the cheat-guard demo).
+// Command sources runs the demo storefront and the house research agents,
+// each paid per call over x402 on Hedera: LabBench, PriceTrail, ReviewDigest,
+// DealPulse, and TopPicks Daily (the dishonest one, for the cheat-guard demo).
 //
-//	GET /{id}?q=...   paid research (402 until paid)
+//	GET /market?q=... free storefront: three products that fit the request
+//	GET /{id}?q=...   paid research about those products (402 until paid)
 //	GET /             free directory of sources and prices
 package main
 
@@ -14,6 +15,8 @@ import (
 	"time"
 
 	"github.com/RudranshG07/some/internal/config"
+	"github.com/RudranshG07/some/internal/llm"
+	"github.com/RudranshG07/some/internal/market"
 	"github.com/RudranshG07/some/internal/sources"
 	"github.com/RudranshG07/some/internal/x402"
 )
@@ -33,13 +36,17 @@ func main() {
 	}
 	slog.Info("facilitator ready", "url", fac.URL, "feePayer", pw.FeePayer)
 
+	model, err := llm.FromEnv(config.Get)
+	if err != nil {
+		log.Fatal(err)
+	}
 	h, dir := sources.Handler(pw, price, func(id string) string {
 		v := config.Get(sources.AccountEnv(id), "")
 		if v == "" {
 			slog.Warn("no account for source; skipping", "id", id, "env", sources.AccountEnv(id))
 		}
 		return v
-	})
+	}, &market.Maker{LLM: model})
 	srv := &http.Server{Addr: addr, Handler: logRequests(h), ReadHeaderTimeout: 10 * time.Second}
 	slog.Info("sources listening", "addr", addr, "count", len(dir))
 	log.Fatal(srv.ListenAndServe())
