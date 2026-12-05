@@ -1,5 +1,5 @@
-// Package llm is a small client for OpenAI-compatible chat APIs (Groq, Gemini,
-// OpenRouter) that returns JSON, with a disk cache so repeated decisions are
+// Package llm is a small client for OpenAI-compatible chat APIs (Groq, xAI,
+// Gemini, OpenRouter) that returns JSON, with a disk cache so repeated decisions are
 // identical and free.
 package llm
 
@@ -32,6 +32,7 @@ type Provider struct {
 
 var Providers = map[string]Provider{
 	"groq":       {"groq", "https://api.groq.com/openai/v1", "llama-3.3-70b-versatile", 0.59, 0.79},
+	"xai":        {"xai", "https://api.x.ai/v1", "grok-4.20-0309-non-reasoning", 1.25, 2.50},
 	"gemini":     {"gemini", "https://generativelanguage.googleapis.com/v1beta/openai", "gemini-2.5-flash", 0.30, 2.50},
 	"openrouter": {"openrouter", "https://openrouter.ai/api/v1", "meta-llama/llama-3.3-70b-instruct", 0.13, 0.40},
 }
