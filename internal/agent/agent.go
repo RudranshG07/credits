@@ -1,0 +1,246 @@
+// Package agent is the demo shopping agent and the purchase pipeline:
+// buy research over x402, run the Credits engine, settle every payee in one
+// Hedera transaction, and write the receipt to HCS.
+package agent
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/url"
+	"strings"
+	"sync"
+
+	hiero "github.com/hiero-ledger/hiero-sdk-go/v2/sdk"
+
+	"github.com/RudranshG07/some/internal/catalog"
+	"github.com/RudranshG07/some/internal/chain"
+	"github.com/RudranshG07/some/internal/config"
+	"github.com/RudranshG07/some/internal/engine"
+	"github.com/RudranshG07/some/internal/guard"
+	"github.com/RudranshG07/some/internal/store"
+	"github.com/RudranshG07/some/internal/x402"
+)
+
+type Agent struct {
+	X        *x402.Client
+	Engine   *engine.Engine
+	Chain    *chain.Chain
+	Wallet   chain.Account // the shopping agent's own wallet; pays research and purchases
+	Topic    hiero.TopicID
+	Sources  []config.SourceConfig
+	Accounts engine.Accounts
+	Store    *store.Store
+	// Demo pricing: testnet tinybars per US dollar of list price.
+	TinybarPerUSD int64
+}
+
+type Purchase struct {
+	Outcome   *engine.Outcome `json:"outcome"`
+	SettleTx  string          `json:"settleTx"`
+	SettleURL string          `json:"settleUrl"`
+	HCSSeq    uint64          `json:"hcsSeq"`
+	HCSURL    string          `json:"hcsUrl"`
+}
+
+type Emit func(engine.Event)
+
+// Research buys one document from each source (skipping excluded ids).
+func (a *Agent) Research(ctx context.Context, request string, excluded map[string]bool, emit Emit) []engine.Source {
+	var (
+		mu  sync.Mutex
+		out []engine.Source
+		wg  sync.WaitGroup
+	)
+	for _, sc := range a.Sources {
+		if excluded[sc.ID] {
+			emit(engine.Event{Type: "skipped", Data: map[string]any{"id": sc.ID, "name": sc.Name}})
+			continue
+		}
+		wg.Add(1)
+		go func(sc config.SourceConfig) {
+			defer wg.Done()
+			emit(engine.Event{Type: "paying", Data: map[string]any{"id": sc.ID, "name": sc.Name, "team": sc.Team, "external": sc.External}})
+			s, err := a.buy(ctx, sc, request)
+			if err != nil {
+				emit(engine.Event{Type: "source_error", Data: map[string]any{"id": sc.ID, "name": sc.Name, "error": err.Error()}})
+				return
+			}
+			emit(engine.Event{Type: "paid", Data: map[string]any{
+				"id": sc.ID, "name": sc.Name, "team": sc.Team, "external": sc.External,
+				"tinybar": s.ResearchTinybar, "tx": s.ResearchTx, "url": a.Chain.HashScanTx(s.ResearchTx),
+				"title": s.Doc.Title, "preview": preview(s.Doc.Content),
+			}})
+			mu.Lock()
+			out = append(out, s)
+			mu.Unlock()
+		}(sc)
+	}
+	wg.Wait()
+	// Keep config order so subsets and caches are stable across runs.
+	order := map[string]int{}
+	for i, sc := range a.Sources {
+		order[sc.ID] = i
+	}
+	sortBy(out, func(s engine.Source) int { return order[s.ID] })
+	return out
+}
+
+func (a *Agent) buy(ctx context.Context, sc config.SourceConfig, request string) (engine.Source, error) {
+	u := sc.URL
+	method := strings.ToUpper(sc.Method)
+	if method == "" {
+		method = http.MethodGet
+	}
+	var body []byte
+	if method == http.MethodPost {
+		body = []byte(strings.ReplaceAll(sc.Body, "{{q}}", jsonEscape(request)))
+	} else if !sc.NoQuery {
+		sep := "?"
+		if strings.Contains(u, "?") {
+			sep = "&"
+		}
+		u += sep + "q=" + url.QueryEscape(request)
+	}
+	resp, err := a.X.Do(ctx, method, u, body, nil)
+	if err != nil {
+		return engine.Source{}, err
+	}
+	if resp.Status >= 300 {
+		return engine.Source{}, fmt.Errorf("source returned %d", resp.Status)
+	}
+	s := engine.Source{ID: sc.ID, Name: sc.Name, Team: sc.Team, External: sc.External, PayTo: sc.PayTo}
+	if resp.Receipt.Paid {
+		s.ResearchTx = resp.Receipt.Settlement.TxID()
+		fmt.Sscan(resp.Receipt.Accepted.Amount, &s.ResearchTinybar)
+		if s.PayTo == "" {
+			s.PayTo = resp.Receipt.Accepted.PayTo
+		}
+	}
+	if s.PayTo == "" {
+		return engine.Source{}, fmt.Errorf("no account to pay commission to (source did not charge over x402 and has no payTo)")
+	}
+	var doc catalog.SourceDoc
+	if json.Unmarshal(resp.Body, &doc) == nil && doc.Content != "" {
+		s.Doc = doc
+	} else {
+		// Any other x402 agent: use its raw response as the document.
+		s.Doc = catalog.SourceDoc{Source: sc.Name, Title: sc.Team, Content: clip(string(resp.Body), 4000)}
+	}
+	if s.Doc.Source == "" {
+		s.Doc.Source = sc.Name
+	}
+	return s, nil
+}
+
+// Shop runs one full purchase.
+func (a *Agent) Shop(ctx context.Context, request string, excluded []string, emit Emit) (*Purchase, error) {
+	if emit == nil {
+		emit = func(engine.Event) {}
+	}
+	ex := map[string]bool{}
+	for _, id := range excluded {
+		ex[id] = true
+	}
+	emit(engine.Event{Type: "start", Data: map[string]any{"request": request, "excluded": excluded}})
+
+	sources := a.Research(ctx, request, ex, emit)
+	if len(sources) == 0 {
+		return nil, fmt.Errorf("no research could be bought")
+	}
+
+	candidates := catalog.Products
+	termsFor := func(p catalog.Product) engine.Terms {
+		return engine.DefaultTerms(int64(p.PriceUSD)*a.TinybarPerUSD, catalog.Merchants[p.Merchant].CommissionBps)
+	}
+	out, err := a.Engine.Run(ctx, request, candidates, sources, termsFor, a.Accounts, excluded, emit)
+	if err != nil {
+		return nil, err
+	}
+
+	legs, err := legsFor(out.Payouts)
+	if err != nil {
+		return nil, err
+	}
+	emit(engine.Event{Type: "settling", Data: map[string]any{"legs": len(legs)}})
+	txID, err := a.Chain.ExecuteSplit(ctx, a.Wallet, legs, "Credits: "+out.Pick.Name)
+	if err != nil {
+		return nil, fmt.Errorf("settlement: %w", err)
+	}
+	p := &Purchase{Outcome: out, SettleTx: txID, SettleURL: a.Chain.HashScanTx(txID)}
+	emit(engine.Event{Type: "settled", Data: map[string]any{"tx": txID, "url": p.SettleURL, "payouts": out.Payouts}})
+
+	if _, seq, err := a.Chain.Publish(a.Topic, out.Summary(txID)); err == nil {
+		p.HCSSeq = seq
+		p.HCSURL = a.Chain.HashScanTopic(a.Topic.String())
+		emit(engine.Event{Type: "receipt", Data: map[string]any{"topic": a.Topic.String(), "seq": seq, "url": p.HCSURL}})
+	} else {
+		emit(engine.Event{Type: "receipt_error", Data: map[string]any{"error": err.Error()}})
+	}
+
+	a.record(out, p, sources, false)
+	return p, nil
+}
+
+func (a *Agent) record(out *engine.Outcome, p *Purchase, sources []engine.Source, outside bool) {
+	if a.Store == nil {
+		return
+	}
+	team := map[string]engine.Source{}
+	for _, s := range sources {
+		team[s.PayTo] = s
+	}
+	r := store.Record{Kind: "purchase", Outside: outside, Request: out.Request, Product: out.Pick.Name,
+		Price: out.Terms.PriceTinybar, SettleTx: p.SettleTx, HCSSeq: p.HCSSeq, Detail: out.Summary(p.SettleTx)}
+	for _, po := range out.Payouts {
+		sp := store.Payout{Role: po.Role, Label: po.Label, Account: po.Account, Tinybar: po.Tinybar}
+		if s, ok := team[po.Account]; ok && po.Role == "source" {
+			sp.Team, sp.External = s.Team, s.External
+		}
+		r.Payouts = append(r.Payouts, sp)
+	}
+	for _, s := range sources {
+		r.Research = append(r.Research, store.ResearchSpend{Source: s.Name, Team: s.Team, External: s.External, Tinybar: s.ResearchTinybar, Tx: s.ResearchTx})
+	}
+	_ = a.Store.Add(r)
+}
+
+func legsFor(ps []engine.Payout) ([]chain.Leg, error) {
+	var legs []chain.Leg
+	for _, p := range ps {
+		if p.Tinybar <= 0 {
+			continue
+		}
+		id, err := hiero.AccountIDFromString(p.Account)
+		if err != nil {
+			return nil, fmt.Errorf("payout %s (%s): bad account %q", p.Label, p.Role, p.Account)
+		}
+		legs = append(legs, chain.Leg{Account: id, ID: p.Account, Tinybar: p.Tinybar, Role: p.Role, Label: p.Label})
+	}
+	return legs, nil
+}
+
+func preview(s string) string {
+	return clip(strings.Join(strings.Fields(guard.Sanitize(s)), " "), 220)
+}
+
+func clip(s string, n int) string {
+	if len(s) <= n {
+		return s
+	}
+	return s[:n] + "..."
+}
+
+func jsonEscape(s string) string {
+	b, _ := json.Marshal(s)
+	return string(b[1 : len(b)-1])
+}
+
+func sortBy[T any](xs []T, key func(T) int) {
+	for i := 1; i < len(xs); i++ {
+		for j := i; j > 0 && key(xs[j]) < key(xs[j-1]); j-- {
+			xs[j], xs[j-1] = xs[j-1], xs[j]
+		}
+	}
+}
