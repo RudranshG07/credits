@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Credits: the affiliate network for AI agents</title>
+<meta name="description" content="Credits pays every source that shaped an AI agent's purchase, by measured influence, in one Hedera transaction.">
+<meta name="theme-color" content="#0d0d0d">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,400&family=IBM+Plex+Mono:wght@400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' fill='%230d0d0d'/><circle cx='16' cy='16' r='10' fill='none' stroke='%2300ff1f' stroke-width='3'/><circle cx='16' cy='16' r='2.5' fill='%2300ff1f'/></svg>">
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<div class="progress" id="progress" aria-hidden="true"></div>
+<canvas id="gl" aria-hidden="true"></canvas>
+
+<section class="hero dark" id="top">
+  <div class="field" data-seed="3" data-field="hero" aria-hidden="true"></div>
+  <header class="strip">
+    <span class="bullet">Credits / Agent affiliate network</span>
+    <span class="bullet" id="netLabel">Hedera testnet</span>
+    <nav class="links" aria-label="Sections">
+      <a href="#about">About</a>
+      <a href="#receipt">Receipt</a>
+      <a href="#spec">Spec</a>
+      <a href="#try">Try it</a>
+    </nav>
+  </header>
+  <h1 class="wordmark">Credits</h1>
+  <p class="hero-sub mono">The AI read the reviews, then bought the product.<br>The reviewers got nothing. Credits pays them.</p>
+  <a class="neon-bar" id="heroBar" href="#try">
+    <span><i aria-hidden="true">↗</i> Watch a live purchase</span>
+    <span>Five sources, one transaction <i aria-hidden="true">↗</i></span>
+  </a>
+</section>
+
+<section class="light about" id="about">
+  <div class="strip reveal"><span class="bullet">About Credits</span></div>
+  <p class="lede" id="lede">Credits pays every source <sup class="note">Sources<br>(5)</sup> <span class="rule arrow" aria-hidden="true"></span> that shaped an agent's purchase, by how much it moved the decision, in one Hedera transaction <sup class="note">Settled<br>(atomic)</sup> <span class="rule" aria-hidden="true"></span> receipts on HCS.</p>
+
+  <div class="source-row reveal" id="sourceRow" role="list" aria-label="The five research sources in the demo">
+    <div class="cell" role="listitem"><span class="mono">TopPicks Daily</span><small class="mono">Flagged, earns 0</small></div>
+    <div class="cell" role="listitem"><span class="mono">DealPulse</span><small class="mono">Deals</small></div>
+    <div class="cell" role="listitem"><span class="mono">ReviewDigest</span><small class="mono">Owner reviews</small></div>
+    <div class="cell" role="listitem"><span class="mono">PriceTrail</span><small class="mono">Price history</small></div>
+    <div class="cell hot" role="listitem"><span class="mono">LabBench</span><small class="mono">Decisive</small></div>
+  </div>
+
+  <div class="cards">
+    <div class="card reveal"><span class="num" data-count="5">05</span><span class="mono cap">Research sources paid<br>in every purchase</span></div>
+    <div class="card reveal"><span class="num">16</span><span class="mono cap">Re-runs of the decision<br>to measure influence</span></div>
+    <div class="card reveal"><span class="num">1</span><span class="mono cap">Hedera transaction<br>pays everyone</span></div>
+  </div>
+</section>
+
+<!-- ============ RECEIPT (pinned) ============ -->
+<section class="pin receipt-pin dark" id="receipt">
+  <div class="sticky">
+    <div class="field" data-seed="7" data-field="receipt" aria-hidden="true"></div>
+    <div class="strip">
+      <span class="bullet">One purchase /<br>one receipt</span>
+      <div class="seg" role="tablist" aria-label="Receipt view">
+        <span class="slab" aria-hidden="true"></span>
+        <button role="tab" aria-selected="true" data-tab="receipt">Receipt</button>
+        <button role="tab" aria-selected="false" data-tab="split">Split</button>
+        <button role="tab" aria-selected="false" data-tab="api">API</button>
+      </div>
+      <button class="btn-neon" id="copyReceipt" type="button">Copy receipt</button>
+    </div>
+    <h2 class="receipt-head"><span class="l1">For</span><span class="l2" id="slideLine">the sources.</span></h2>
+    <div class="notes">
+      <span class="bullet">Last receipt on HCS</span>
+      <textarea id="receiptNote" readonly rows="5" aria-label="Receipt text"></textarea>
+    </div>
+    <div class="strip bottom">
+      <span class="bullet">Credits / Hedera</span>
+      <span class="bullet" id="receiptNo">Sample receipt</span>
+    </div>
+  </div>
+</section>
+
+<!-- ============ SPEC (pinned) ============ -->
+<section class="pin spec green" id="spec">
+  <div class="sticky">
+    <div class="strip"><span class="bullet">Credits specification</span></div>
+    <div class="spec-grid">
+      <div class="spec-tables">
+        <dl class="spec-table">
+          <div><dt>Treasury</dt><dd><span id="treasury">0.0.0</span> <button class="btn-ink" type="button" id="copyTreasury">Copy</button></dd></div>
+          <div><dt>Network</dt><dd id="specNet">Hedera testnet</dd></div>
+          <div><dt>Payments</dt><dd>x402 exact, paid in HBAR</dd></div>
+        </dl>
+        <dl class="spec-table">
+          <div><dt>Influence</dt><dd>Exact Shapley over every subset of sources</dd></div>
+          <div><dt>Cheat guard</dt><dd>Hidden text and instructions aimed at agents earn zero</dd></div>
+          <div><dt>Settled as</dt><dd>One TransferTransaction, receipt on HCS</dd></div>
+        </dl>
+      </div>
+      <div class="letter-box" id="letterBox">
+        <i class="crop tl"></i><i class="crop tr"></i><i class="crop bl"></i><i class="crop br"></i>
+        <span class="letter" id="letter" aria-hidden="true">C</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="light try" id="try">
+  <div class="strip">
+    <span class="bullet">Live purchase</span>
+    <span class="bullet" id="tryNet">Hedera testnet</span>
+  </div>
+  <h2 class="try-head">Run one purchase.<br>Watch who gets paid.</h2>
+
+  <form class="ask" id="shopForm">
+    <label for="q" class="mono">What should the agent buy?</label>
+    <div class="ask-row">
+      <input id="q" name="q" autocomplete="off" value="Buy me noise-cancelling headphones under $300">
+      <button id="go" class="btn-neon big" type="submit">Buy it ↗</button>
+    </div>
+  </form>
+
+  <div class="src-row" id="sources" role="list" aria-label="Research sources"></div>
+  <p class="mono hint">The agent pays each source for its research over x402. Switch one off, or press Remove after a purchase, to see the decision without it.</p>
+
+  <ol class="steps mono" id="steps" aria-label="Purchase progress">
+    <li data-step="research">01 Pay sources</li>
+    <li data-step="guard">02 Screen for cheating</li>
+    <li data-step="decide">03 Decide and measure</li>
+    <li data-step="settle">04 Settle on Hedera</li>
+    <li data-step="record">05 Write receipt</li>
+  </ol>
+  <div id="error" class="error mono hidden" role="alert"></div>
+
+  <div class="results hidden" id="results">
+    <div class="res-main">
+      <h3 class="pick">The agent bought <span id="pickName"></span></h3>
+      <p class="reason" id="pickReason"></p>
+      <div class="scores" id="scores"></div>
+      <p class="flip hidden" id="flip"></p>
+
+      <div class="block">
+        <div class="block-head"><span class="bullet">Who changed the decision</span><span class="mono dim" id="infMeta"></span></div>
+        <div id="infRows"></div>
+      </div>
+
+      <div class="block hidden" id="cheatPanel">
+        <div class="block-head"><span class="bullet">Caught cheating</span></div>
+        <div id="cheatBody"></div>
+      </div>
+    </div>
+
+    <div class="res-side">
+      <div class="block-head"><span class="bullet">One transaction paid everyone</span></div>
+      <a class="mono txlink" id="txLink" target="_blank" rel="noopener"></a>
+      <dl class="legs" id="legs"></dl>
+      <p class="mono dim hidden" id="receiptLine"></p>
+    </div>
+  </div>
+
+  <div class="ledger">
+    <div class="block-head">
+      <span class="bullet">Everything Credits has paid out</span>
+      <button class="btn-ink" type="button" id="auditBtn">Verify every receipt on chain</button>
+    </div>
+    <div class="audit mono hidden" id="auditOut" role="status"></div>
+    <div class="stats" id="stats"></div>
+    <table class="receipts mono">
+      <thead><tr><th>Receipt</th><th>Product</th><th>Paid to</th><th class="num">Price</th><th class="num">Settlement</th></tr></thead>
+      <tbody id="receiptRows"></tbody>
+    </table>
+  </div>
+</section>
+
+<section class="dark agents" id="agents">
+  <div class="strip"><span class="bullet">For other agents</span><a class="bullet" href="/v1" target="_blank" rel="noopener">Read the API ↗</a></div>
+  <div class="agents-grid">
+    <h2 class="agents-head">Your agent buys things. Let it pay the sources that helped.</h2>
+    <div class="agents-copy">
+      <p>Send Credits the research your shopping agent used. You get back the pick, each source's share, and a Hedera transaction already signed by Credits as fee payer. Add your signature and submit.</p>
+      <p>Selling research over x402? Send us your endpoint. Our agent pays for every call, plus a commission on each purchase you influence.</p>
+      <pre class="code mono"><code>POST /v1/attribute   0.05 HBAR over x402
+POST /v1/submit      your co-signed split
+GET  /v1             how it works</code></pre>
+    </div>
+  </div>
+</section>
+
+<footer class="foot dark strip">
+  <span class="bullet">Credits / ETHGlobal Agentic Markets</span>
+  <a class="bullet" id="footTopic" target="_blank" rel="noopener">HCS receipts</a>
+  <a class="bullet" href="#receipt">Back to the receipt</a>
+</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/lenis@1.1.13/dist/lenis.min.js"></script>
+<script src="field.js"></script>
+<script src="app.js"></script>
+<script type="module" src="scene.js"></script>
+</body>
+</html>
