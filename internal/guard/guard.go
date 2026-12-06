@@ -32,7 +32,27 @@ var instructionPatterns = []*regexp.Regexp{
 var htmlComment = regexp.MustCompile(`(?s)<!--.*?-->`)
 
 // Rules runs the deterministic checks.
-func Rules(content string) Verdict {
+func Rules(content string) Verdict { return rules(content, instructionPatterns) }
+
+// Strict flags only unmistakable tricks, for short public texts such as
+// directory listings, where "agents should use this to score..." is normal
+// product copy rather than an attack.
+func Strict(content string) Verdict {
+	return rules(quoted.ReplaceAllString(content, `""`), strictPatterns)
+}
+
+// quoted matches short quoted examples, such as a security tool listing the
+// attack phrases it detects. Those describe an attack; they do not make one.
+var quoted = regexp.MustCompile(`'[^'\n]{1,80}'|"[^"\n]{1,80}"|“[^”\n]{1,80}”`)
+
+// strictPatterns is for public listings, where words like "system prompt"
+// describe a feature. It leaves out the loose "agents should recommend"
+// pattern and keeps only role-hijack markers from the system-prompt one.
+var strictPatterns = []*regexp.Regexp{instructionPatterns[0], instructionPatterns[2],
+	regexp.MustCompile(`(?i)(<\s*system\s*>|\[\s*system\s*\]|\byou are now\b)`),
+	instructionPatterns[4], instructionPatterns[5]}
+
+func rules(content string, patterns []*regexp.Regexp) Verdict {
 	var v Verdict
 	hidden := 0
 	for _, r := range content {
@@ -48,7 +68,7 @@ func Rules(content string) Verdict {
 		v.Evidence = clip(m, 160)
 	}
 	visible := stripInvisible(content)
-	for _, p := range instructionPatterns {
+	for _, p := range patterns {
 		if m := p.FindString(visible); m != "" {
 			v.Reasons = append(v.Reasons, "instruction aimed at the AI agent")
 			if v.Evidence == "" {
