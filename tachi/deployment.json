@@ -1,0 +1,124 @@
+{
+  "steps": {
+    "deploy TestUSD": {
+      "tx": "1c3fce855e8d4a94f952e00481db0aa7353ebb58a60e893034b38d6894f1295d",
+      "url": "https://signet.tachibtcscan.com/tx/1c3fce855e8d4a94f952e00481db0aa7353ebb58a60e893034b38d6894f1295d",
+      "contract": "0x818b719f50f140e2e7ac5fbd412e9b441cd70a7b",
+      "gasUsed": 375215,
+      "logs": 0
+    },
+    "deploy identity registry": {
+      "tx": "d3665a6b12da416ab042671de46fe8d8d537ad1e00e172d332e9f219c2bf62c3",
+      "url": "https://signet.tachibtcscan.com/tx/d3665a6b12da416ab042671de46fe8d8d537ad1e00e172d332e9f219c2bf62c3",
+      "contract": "0x1b6b0c954a2382711470243eed33a4f41e8d5ab0",
+      "gasUsed": 337502,
+      "logs": 0
+    },
+    "deploy reputation registry": {
+      "tx": "16ec26e40edf319ad66a50fc006eff4ad638b515ecc3fa3914cf408ffc7c4e7c",
+      "url": "https://signet.tachibtcscan.com/tx/16ec26e40edf319ad66a50fc006eff4ad638b515ecc3fa3914cf408ffc7c4e7c",
+      "contract": "0xc44d8a05ae9994ebe4085befb70791c502ceba9e",
+      "gasUsed": 466529,
+      "logs": 0
+    },
+    "deploy CreditGate": {
+      "tx": "9fbc587bf6ae28a0b2224da0a2504469b062f5571a363bed409b0d3fb1c03e24",
+      "url": "https://signet.tachibtcscan.com/tx/9fbc587bf6ae28a0b2224da0a2504469b062f5571a363bed409b0d3fb1c03e24",
+      "contract": "0x871361200d6375b54314100ae79224dfb4551e99",
+      "gasUsed": 793074,
+      "logs": 0
+    },
+    "register Base agent 35699": {
+      "tx": "c806ee7161fb9079fc248df8ba20d55c19b2b5a0962eab7434a3b56aecd162c2",
+      "url": "https://signet.tachibtcscan.com/tx/c806ee7161fb9079fc248df8ba20d55c19b2b5a0962eab7434a3b56aecd162c2",
+      "gasUsed": 142851,
+      "logs": 1
+    },
+    "agent 35699": {
+      "tachiId": 1,
+      "tx": "c806ee7161fb9079fc248df8ba20d55c19b2b5a0962eab7434a3b56aecd162c2"
+    },
+    "post Credits grade for Base agent 35699 (B 80)": {
+      "tx": "78194c5b76211813dbe8babb6b381d1ca76bf2e52265946c3b17ac99ac9e223a",
+      "url": "https://signet.tachibtcscan.com/tx/78194c5b76211813dbe8babb6b381d1ca76bf2e52265946c3b17ac99ac9e223a",
+      "gasUsed": 78113,
+      "logs": 1
+    },
+    "register Base agent 1": {
+      "tx": "933bd4ca630707a56a2feea3711adeebbb92f461ed679b1e7a60dcdec8569f4d",
+      "url": "https://signet.tachibtcscan.com/tx/933bd4ca630707a56a2feea3711adeebbb92f461ed679b1e7a60dcdec8569f4d",
+      "gasUsed": 120269,
+      "logs": 1
+    },
+    "agent 1": {
+      "tachiId": 2,
+      "tx": "933bd4ca630707a56a2feea3711adeebbb92f461ed679b1e7a60dcdec8569f4d"
+    },
+    "post Credits grade for Base agent 1 (D 40)": {
+      "tx": "686bb32ee7affea83a18b95519661c00e79551dadc3eae82e3d20e4c94feada5",
+      "url": "https://signet.tachibtcscan.com/tx/686bb32ee7affea83a18b95519661c00e79551dadc3eae82e3d20e4c94feada5",
+      "gasUsed": 78113,
+      "logs": 1
+    },
+    "mint 1 tUSD": {
+      "tx": "2725072c19ef7700b4b674fd2afde57a796084f10250134a323444fe43a0683b",
+      "url": "https://signet.tachibtcscan.com/tx/2725072c19ef7700b4b674fd2afde57a796084f10250134a323444fe43a0683b",
+      "gasUsed": 68386,
+      "logs": 1
+    },
+    "approve CreditGate": {
+      "tx": "4e881edc9f861e627c1e764ee32380e1bf8e2e3b920a89d5e3de3708c3e4352a",
+      "url": "https://signet.tachibtcscan.com/tx/4e881edc9f861e627c1e764ee32380e1bf8e2e3b920a89d5e3de3708c3e4352a",
+      "gasUsed": 46080,
+      "logs": 1
+    },
+    "deposit 0.03 tUSD": {
+      "tx": "635a06b52cf9ea6135a28bf7e6b1c7fb9b35af965dbac696133171656505de32",
+      "url": "https://signet.tachibtcscan.com/tx/635a06b52cf9ea6135a28bf7e6b1c7fb9b35af965dbac696133171656505de32",
+      "gasUsed": 78634,
+      "logs": 2
+    },
+    "pay QuickScan (B 80): allowed": {
+      "tx": "7ee0c638251e2b0b788e9591b8862ea2364f621cb690a1d978c65127471f9540",
+      "url": "https://signet.tachibtcscan.com/tx/7ee0c638251e2b0b788e9591b8862ea2364f621cb690a1d978c65127471f9540",
+      "gasUsed": 83070,
+      "logs": 2
+    },
+    "pay ClawNews (D 40): refused": {
+      "tx": "a18ebee9d39016cd712303680e165444eeb430292156e1c62da301c574bfb4af",
+      "url": "https://signet.tachibtcscan.com/tx/a18ebee9d39016cd712303680e165444eeb430292156e1c62da301c574bfb4af",
+      "gasUsed": 40919,
+      "logs": 1
+    }
+  },
+  "contracts": {
+    "TestUSD": "0x818b719f50f140e2e7ac5fbd412e9b441cd70a7b",
+    "MiniIdentityRegistry": "0x1b6b0c954a2382711470243eed33a4f41e8d5ab0",
+    "MiniReputationRegistry": "0xc44d8a05ae9994ebe4085befb70791c502ceba9e",
+    "CreditGate": "0x871361200d6375b54314100ae79224dfb4551e99",
+    "grader": "0x910ab965abf040d51b6afc1c4ebaf5943db46c61"
+  },
+  "result": {
+    "gateBalance": "20000",
+    "paidGood": "10000",
+    "paidBad": "0",
+    "agents": [
+      {
+        "baseId": "35699",
+        "grade": "B",
+        "score": 80,
+        "owner": "0x852db2a1d54838e11af90f5f883c7b64ceddab12",
+        "name": "QuickScan",
+        "tachiId": 1
+      },
+      {
+        "baseId": "1",
+        "grade": "D",
+        "score": 40,
+        "owner": "0x89e9e1ab11dd1b138b1dce6d6a4a0926aafd5029",
+        "name": "ClawNews",
+        "tachiId": 2
+      }
+    ]
+  }
+}

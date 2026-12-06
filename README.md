@@ -38,6 +38,10 @@ The scan's SHA-256 is on HCS (message #41), so the numbers above can be checked 
 
 Live on Base: an agent deposited 0.03 USDC, then tried to pay two agents $0.01 each. Agent 35699, graded B 80, was [paid](https://basescan.org/tx/0x11ed787c57e49cc409c9bfb7d82f3e5e78bc4d13af9647b1f4b2a4eef8850454). Agent 1, graded D 40 (its site has a broken TLS certificate), was [refused](https://basescan.org/tx/0xa07dd8a25f4e9ba0a4383b941d48e9c341cd21078d2f33c2c6c07fed578b5135), and the USDC stayed in the gate.
 
+### CreditGate on Bitcoin, with Tachi
+
+The same CreditGate contract also runs on Tachi on Bitcoin Signet ([`tachi/`](tachi/README.md)), next to minimal ERC-8004-style registries. `node tachi/demo.mjs` takes two real grades from live Credits (Base agents 35699, B 80, and 1, D 40), posts them on Tachi, and pays both through CreditGate: QuickScan was [paid](https://signet.tachibtcscan.com/tx/7ee0c638251e2b0b788e9591b8862ea2364f621cb690a1d978c65127471f9540), ClawNews was [refused](https://signet.tachibtcscan.com/tx/a18ebee9d39016cd712303680e165444eeb430292156e1c62da301c574bfb4af). Contract: `0x871361200d6375b54314100ae79224dfb4551e99`.
+
 ### Credits buys its own gas on Uniswap
 
 Credits pays gas on Base for its ERC-8004 grade posts. When its wallet drops below 0.0001 ETH, it swaps up to $0.20 of the USDC it holds for ETH through Uniswap v3 (USDC/WETH 0.05% pool, quote from QuoterV2, 1% slippage limit, then unwraps WETH), and records the swap in its books. The code:
@@ -286,6 +290,7 @@ internal/evm        minimal Base client: ABI, EIP-1559 signing, RPC with fallbac
 internal/erc8004    ERC-8004 Identity and Reputation registries, agent grading
 internal/uniswap    Uniswap v3 on Base: quote, swap and unwrap, so Credits buys its own gas
 contracts/          CreditGate (Solidity, Foundry): pays agents only above a Credits grade
+tachi/              the same gate on Bitcoin Signet with Tachi: deploy and demo scripts
 internal/chain      Hedera: accounts, split transactions, HCS
 internal/influence  Shapley and leave-one-out attribution
 internal/guard      cheat detection
