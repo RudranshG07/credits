@@ -126,13 +126,36 @@ document.querySelectorAll(".seg button").forEach((b) =>
   }),
 );
 async function copy(text, btn, done) {
+  const was = btn.textContent;
   try {
     await navigator.clipboard.writeText(text);
-  } catch {}
-  const was = btn.textContent;
-  btn.textContent = done;
+    btn.textContent = done;
+  } catch {
+    btn.textContent = "Copy failed";
+  }
   setTimeout(() => (btn.textContent = was), 1600);
 }
+const menuBtn = $("#menuBtn");
+const siteLinks = $("#siteLinks");
+if (menuBtn && siteLinks) {
+  const setMenu = (open) => {
+    siteLinks.classList.toggle("open", open);
+    menuBtn.setAttribute("aria-expanded", String(open));
+  };
+  menuBtn.addEventListener("click", () => setMenu(!siteLinks.classList.contains("open")));
+  siteLinks.addEventListener("click", (e) => { if (e.target.closest("a")) setMenu(false); });
+}
+document.querySelectorAll(".builder-grid pre").forEach((pre) => {
+  const wrap = document.createElement("div");
+  wrap.className = "snippet";
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "btn-ink copy-snip";
+  btn.textContent = "Copy";
+  btn.addEventListener("click", () => copy((pre.querySelector("code") || pre).textContent, btn, "Copied"));
+  pre.replaceWith(wrap);
+  wrap.append(btn, pre);
+});
 $("#copyReceipt").addEventListener("click", (e) => copy($("#receiptNote").value, e.currentTarget, "Copied"));
 $("#copyTreasury").addEventListener("click", (e) => copy($("#treasury").textContent, e.currentTarget, "Copied"));
 
@@ -813,6 +836,20 @@ async function loadScores() {
     $("#monitorNote").textContent = `Monitor: ${fmtN(m.checked)} used services rechecked every 6 hours, ${fmtN(m.down)} down in the last pass`;
   }
 }
+function showScoreRows(rows, q) {
+  const box = $("#scoreResults");
+  if (!rows?.length) {
+    fillList("#scoreResults", rows, `No listed service matches "${q}". Paste its full URL (https://...) to check it live.`);
+    return;
+  }
+  const paint = (list) => box.replaceChildren(...list.map(scoreRow));
+  paint(rows.slice(0, 8));
+  if (rows.length > 8) {
+    const btn = el("button", { class: "btn-ink more", type: "button", text: "Show the rest" });
+    btn.addEventListener("click", () => paint(rows));
+    box.append(btn);
+  }
+}
 $("#scoreForm").addEventListener("submit", async (ev) => {
   ev.preventDefault();
   const q = $("#sq").value.trim();
@@ -823,11 +860,26 @@ $("#scoreForm").addEventListener("submit", async (ev) => {
     const param = /^https?:\/\//.test(q) ? "url" : "q";
     const d = await (await fetch(`/api/score?${param}=${encodeURIComponent(q)}`)).json();
     const rows = d.resource ? [d] : d.results || [];
-    fillList("#scoreResults", rows.slice(0, 8), `No listed service matches "${q}". Paste its full URL (https://...) to check it live.`);
+    showScoreRows(rows, q);
   } catch {
     box.replaceChildren(el("p", { class: "dim", text: "Could not reach the server. Try again." }));
   }
 });
+function renderRecent() {
+  const box = $("#recentChecks");
+  if (!box) return;
+  let urls = [];
+  try { urls = JSON.parse(localStorage.getItem("credits:recent") || "[]"); } catch {}
+  urls = (Array.isArray(urls) ? urls : []).filter((u) => typeof u === "string" && u);
+  if (!urls.length) { box.replaceChildren(); box.hidden = true; return; }
+  box.hidden = false;
+  box.replaceChildren(
+    el("span", { class: "dim", text: "Recent" }),
+    ...urls.map((u) => el("a", { href: "/s?url=" + encodeURIComponent(u), text: u.replace(/^https?:\/\//, "") })),
+  );
+}
+renderRecent();
+window.addEventListener("pageshow", renderRecent);
 loadScores();
 
 // The first-screen check: a URL opens its credit report, a name searches.
@@ -848,6 +900,12 @@ $("#heroForm")?.addEventListener("submit", (ev) => {
   $("#scores").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   $("#scoreForm").requestSubmit();
 });
+const incoming = new URLSearchParams(location.search).get("q");
+if (incoming && $("#sq")) {
+  $("#sq").value = incoming;
+  $("#scores").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  $("#scoreForm").requestSubmit();
+}
 
 async function loadStatus() {
   try {
