@@ -25,6 +25,9 @@ GOOS=linux GOARCH=$goarch CGO_ENABLED=0 go build -o "$out/credits" ./cmd/credits
 GOOS=linux GOARCH=$goarch CGO_ENABLED=0 go build -o "$out/sources" ./cmd/sources
 cp sources.json .env .env.local deploy/*.service "$out/"
 mkdir -p "$out/data" && [[ -f data/ledger.jsonl ]] && cp data/ledger.jsonl "$out/data/"
+# The latest scan, compressed: about 90 MB of JSON becomes a few MB.
+[[ -f data/scores.json ]] && gzip -c data/scores.json > "$out/data/scores.json.gz"
+[[ -f data/scores.json.proof ]] && cp data/scores.json.proof "$out/data/"
 echo "PUBLIC_URL=https://$domain" > "$out/public.env"
 sed "s/{DOMAIN}/$domain/" deploy/Caddyfile > "$out/Caddyfile"
 
@@ -39,6 +42,10 @@ sudo systemctl stop credits credits-sources 2>/dev/null || true
 cp credits sources sources.json .env .env.local public.env /opt/credits/
 chmod 600 /opt/credits/.env /opt/credits/.env.local
 [[ -f /opt/credits/data/ledger.jsonl ]] || cp -n data/ledger.jsonl /opt/credits/data/ 2>/dev/null || true
+if [[ -f data/scores.json.gz ]]; then
+  gunzip -c data/scores.json.gz > /opt/credits/data/scores.json.tmp && mv /opt/credits/data/scores.json.tmp /opt/credits/data/scores.json
+  cp data/scores.json.proof /opt/credits/data/ 2>/dev/null || true
+fi
 sudo cp credits.service credits-sources.service /etc/systemd/system/
 
 if ! command -v caddy >/dev/null; then

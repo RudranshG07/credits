@@ -1,6 +1,19 @@
 {DOMAIN} {
 	encode gzip
-	reverse_proxy localhost:8080 {
-		flush_interval -1
+
+	# The house research sources, public so anyone can check and report on
+	# them like any other x402 service. Only paid endpoints are exposed: the
+	# free market generator costs model credits, so it stays private.
+	handle /sources/market* {
+		respond 404
+	}
+	handle_path /sources/* {
+		reverse_proxy localhost:8402
+	}
+
+	handle {
+		reverse_proxy localhost:8080 {
+			flush_interval -1
+		}
 	}
 }
