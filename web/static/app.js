@@ -1,7 +1,17 @@
 "use strict";
 
 /* ---------- helpers ---------- */
-const $ = (s) => document.querySelector(s);
+// The homepage and /agent share this file and each has only some of the
+// elements; a missing one is a harmless stand-in instead of an error.
+const NONE = new Proxy(function () {}, {
+  get: (_, k) => (k === Symbol.toPrimitive ? () => "" : k === "textContent" || k === "value" || k === "innerHTML" ? "" : NONE),
+  set: () => true,
+  apply: () => NONE,
+});
+const $ = (s) => document.querySelector(s) || NONE;
+const has = (s) => !!document.querySelector(s);
+const HOME = has("#scores");
+const SHOP = has("#try");
 const el = (tag, attrs = {}, ...kids) => {
   const n = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs)) {
@@ -50,14 +60,20 @@ document.addEventListener("click", (e) => {
 
 /* ---------- text fields ---------- */
 const HERO_TEXT =
-  "The credit score for AI agents. Does it answer. Can it be paid. Does it hide instructions for the AI. Is its usage real. Did its data change the decision. Was it caught cheating. Scores on Hedera. Check before you pay. 108,546 services. 402 payment required. Grade A. Grade F. Blocked before paying.";
+  "The credit score for AI agents. Does it answer. Can it be paid. Does it hide instructions for the AI. Is its usage real. Did agents that paid it get what they paid for. Verified on-chain. ERC-8004 on Base. Records on Hedera. Check before you pay. 108,546 services. 402 payment required. Grade A. Grade F. Blocked before paying.";
 const SPLIT_TEXT =
   "MERCHANT: the price minus a 5% commission\nSOURCES: 70% of the commission, by measured influence\nUSER: 20% of the commission as a rebate\nCREDITS: 10% of the commission\nCHEATERS: nothing";
 const API_TEXT =
   "POST /v1/attribute: pay 0.05 HBAR over x402, send the research your agent used, get back the pick, each source's share and a split transaction signed by Credits\nPOST /v1/submit: your co-signed split, settled in one transaction with its receipt on HCS\nGET /v1: the full description";
+const RULES_TEXT =
+  "START / 100\nHIDES INSTRUCTIONS FOR AI / 0, BLOCKED\nDOES NOT ANSWER / -60\nPOINTS NOWHERE / -40\nCANNOT BE PAID / -35\nLISTING FARM / -20\nFAILS MONITOR CHECKS / UP TO -30\nVERIFIED REPORTS / +5 DELIVERED, -15 FAILED, -40 TRICKED\nA 85 / B 70 / C 50 / D 30 / F BELOW";
+const SCORE_API_TEXT =
+  "GET /api/score?url= / FREE\nGET /v1/score?url= / $0.01 USDC ON BASE OR 0.01 HBAR, X402\nPOST /v1/report / SIGNED BY THE WALLET THAT PAID\nPOST /mcp / CLAUDE, CURSOR, ANY MCP AGENT\nGET /api/agent?id= / ANY ERC-8004 AGENT ON BASE";
+let reportText = "CREDIT CHECK / LOADING THE LIVE SCAN";
 let tab = "receipt";
 const fields = [];
 function receiptNote() {
+  if (HOME) return tab === "split" ? RULES_TEXT : tab === "api" ? SCORE_API_TEXT : reportText;
   if (tab === "split") return SPLIT_TEXT;
   if (tab === "api") return API_TEXT;
   return receiptText(lastReceipt);
@@ -80,22 +96,23 @@ function receiptText(r) {
 }
 function setReceiptNote() {
   // The 3D receipt printer prints the real receipt, whichever tab is showing.
-  window.__receipt = receiptText(lastReceipt);
+  window.__receipt = HOME ? reportText : receiptText(lastReceipt);
   dispatchEvent(new Event("credits:receipt"));
   const t = receiptNote();
   $("#receiptNote").value = t;
-  $("#receiptNo").textContent = lastReceipt?.hcsSeq ? "Receipt #" + lastReceipt.hcsSeq : "Sample receipt";
+  if (!HOME) $("#receiptNo").textContent = lastReceipt?.hcsSeq ? "Receipt #" + lastReceipt.hcsSeq : "Sample receipt";
   if (fields[1]) fields[1].setText(t);
 }
-if (window.ScatterField) {
+if (window.ScatterField && document.querySelectorAll(".field").length >= 2) {
   const [h, b] = document.querySelectorAll(".field");
-  fields.push(new ScatterField(h, 3, HERO_TEXT), new ScatterField(b, 7, receiptText(null)));
+  fields.push(new ScatterField(h, 3, HERO_TEXT), new ScatterField(b, 7, HOME ? RULES_TEXT : receiptText(null)));
   window.__fields = fields;
 }
 
 /* ---------- receipt tabs ---------- */
 function placeSlab() {
   const sel = document.querySelector('.seg [aria-selected="true"]');
+  if (!sel) return;
   const slab = $(".seg .slab");
   slab.style.width = sel.offsetWidth + "px";
   slab.style.transform = `translateX(${sel.offsetLeft}px)`;
@@ -121,6 +138,7 @@ $("#copyTreasury").addEventListener("click", (e) => copy($("#treasury").textCont
 
 /* ---------- reveals, words, counters ---------- */
 (function words() {
+  if (!has("#lede")) return;
   const lede = $("#lede");
   const walk = (node) => {
     for (const n of [...node.childNodes]) {
@@ -180,12 +198,14 @@ function onScroll() {
   const max = document.documentElement.scrollHeight - innerHeight;
   $("#progress").style.transform = `scaleX(${max > 0 ? clamp01(scrollY / max) : 0})`;
   // Lede words light up left to right as the paragraph rises.
-  const lr = $("#lede").getBoundingClientRect();
-  const lp = STATIC ? 1 : clamp01((innerHeight * 0.92 - lr.top) / (lr.height + innerHeight * 0.35));
-  const on = Math.round(lp * words.length);
-  words.forEach((w, i) => w.classList.toggle("on", i < on));
+  if (has("#lede")) {
+    const lr = $("#lede").getBoundingClientRect();
+    const lp = STATIC ? 1 : clamp01((innerHeight * 0.92 - lr.top) / (lr.height + innerHeight * 0.35));
+    const on = Math.round(lp * words.length);
+    words.forEach((w, i) => w.classList.toggle("on", i < on));
+  }
   // "the sources." slides to the right edge as the receipt section pins.
-  if (!STATIC) {
+  if (!STATIC && has("#slideLine")) {
     const l2 = $("#slideLine");
     const b = sectionProgress($("#receipt"));
     const k = clamp01(b / 0.15);
@@ -568,13 +588,15 @@ $("#auditBtn").addEventListener("click", async () => {
 async function init() {
   cfg = await (await fetch("/api/config")).json();
   const net = cfg.dryRun ? "Dry run: simulated, nothing on Hedera" : "Hedera " + cfg.network;
-  $("#netLabel").textContent = net;
+  $("#netLabel").textContent = cfg.dryRun ? net : HOME ? "Base and Hedera" : "Hedera " + cfg.network;
   $("#tryNet").textContent = net;
   $("#specNet").textContent = cfg.dryRun ? "Dry run (simulated)" : "Hedera " + cfg.network;
   $("#treasury").textContent = cfg.treasury;
   $("#footTopic").href = cfg.topicUrl;
-  renderSources();
-  await loadLedger();
+  if (SHOP) {
+    renderSources();
+    await loadLedger();
+  }
 }
 placeSlab();
 onScroll();
@@ -716,6 +738,20 @@ async function loadScores() {
       el("span", { class: "sc", text: `${fmtN(f.listings)} listings\n${fmtN(f.paidOnce)} paid at most once` }),
       el("div", { class: "why", text: f.probed ? `We called ${fmtN(f.probed)} of them: ${fmtN(f.payable)} could be paid.` : "" }))));
   }
+  if (s.scanned) {
+    const up = (x) => String(x || "").toUpperCase();
+    const host = (u) => up(String(u).replace(/^https?:\/\//, ""));
+    const lines = [`CREDIT CHECK / ${up(new Date(s.finished).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }))} / ${fmtN(s.scanned)} X402 SERVICES`];
+    const best = (d.best || [])[0], worst = (d.worst || [])[0], farm = (s.farms || [])[0];
+    if (best) lines.push(`${host(best.resource)} / ${best.grade} ${best.score} / SAFE TO PAY`);
+    if (worst) lines.push(`${host(worst.resource)} / ${worst.grade} ${worst.score} / ${up((worst.flags || [])[0])} / BLOCKED`);
+    if (farm) lines.push(`${up(farm.host)} / ${fmtN(farm.listings)} LISTINGS FROM ONE WALLET / LISTING FARM`);
+    lines.push(`${fmtN(s.dead)} DO NOT ANSWER / ${fmtN(s.unpayable)} CANNOT BE PAID / ${fmtN(s.hiddenInstructions)} HIDE INSTRUCTIONS`);
+    if (d.proof?.seq) lines.push(`FINGERPRINT ON HEDERA / MESSAGE #${d.proof.seq}`);
+    reportText = lines.join("\n");
+    $("#receiptNo").textContent = d.proof?.seq ? `Scan fingerprint #${d.proof.seq}` : "Live scan";
+    setReceiptNote();
+  }
   fillList("#worstList", d.worst, "No scan yet.");
   fillList("#bestList", d.best, "No scan yet.");
   fillList("#agentHistory", d.agents, "No purchases yet.");
@@ -728,6 +764,7 @@ async function loadScores() {
     el("span", { class: "sc", text: resultText[r.result] + (r.hcsSeq ? `\nHCS #${r.hcsSeq}` : "") }),
     el("div", { class: "why", text: r.note || "" }))) : [el("p", { class: "dim", text: "No reports yet." })]));
   const m = d.monitor || {};
+  if (m.checked) $("#liveMonitored").textContent = fmtN(m.checked);
   if (m.checked) {
     $("#monitorNote").textContent = `Monitor: ${fmtN(m.checked)} used services rechecked every 6 hours, ${fmtN(m.down)} down in the last pass`;
   }
@@ -773,7 +810,7 @@ async function loadStatus() {
       parts.push(`Monitor: last pass ${h < 1 ? "under an hour" : h + (h === 1 ? " hour" : " hours")} ago, ${fmtN(m.up)} of ${fmtN(m.checked)} up`);
     }
     if (d.reports) parts.push(`${fmtN(d.reports)} verified reports`);
-    parts.push("Public beta on Hedera testnet");
+    parts.push("Public beta. Paid lookups in USDC on Base or HBAR on Hedera testnet");
     $("#statusLine").textContent = parts.join(". ");
   } catch {}
 }

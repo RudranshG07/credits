@@ -37,12 +37,15 @@ const gradeMeaning = {
 };
 
 const params = new URLSearchParams(location.search);
+const agentID = location.pathname === "/a" ? (params.get("id") || "").trim() : "";
 const target = params.get("url") || "";
-$("#u").value = target;
+$("#u").value = agentID ? "agent " + agentID : target;
 $("#find").addEventListener("submit", (ev) => {
   ev.preventDefault();
   const v = $("#u").value.trim();
-  if (v) location.href = "/s?url=" + encodeURIComponent(v);
+  const id = v.match(/^(?:agent\s*#?\s*|#)?(\d+)$/i);
+  if (id) location.href = "/a?id=" + id[1];
+  else if (v) location.href = "/s?url=" + encodeURIComponent(/^https?:/i.test(v) ? v : "https://" + v);
 });
 
 function section(title, note, ...body) {
@@ -193,11 +196,64 @@ function render(d) {
       disputeForm(sc.resource)));
 }
 
+function renderAgent(a) {
+  const g = a.grade || "N";
+  const reg = a.registration || {};
+  const name = reg.name || `Agent ${a.agentId}`;
+  document.title = `${g} ${a.score}: ${name}, ERC-8004 agent ${a.agentId}, Credits`;
+  const flags = (a.flags || []).map((f) => el("li", { text: f[0].toUpperCase() + f.slice(1) }));
+  const eps = a.endpoints || [];
+  if (eps.some((e) => e.report?.probe?.payable)) flags.push(el("li", { class: "ok", text: "Takes x402 payments we could see" }));
+  if (eps.length && !flags.length) flags.push(el("li", { class: "ok", text: "Registration readable and every endpoint answers" }));
+  const head = el("section", { class: "head" },
+    el("div", { class: "letter g" + g, "aria-label": `Grade ${g}`, text: g }),
+    el("div", {},
+      el("div", { class: "kicker", text: `ERC-8004 agent #${a.agentId} on Base` }),
+      el("h1", { text: name }),
+      el("div", { class: "url" }, "Owned by ", el("a", { href: `https://basescan.org/address/${a.owner}`, target: "_blank", rel: "noopener", text: a.owner })),
+      el("div", { class: "scoreline" },
+        el("span", {}, el("b", { text: `${a.score}/100` }), " score"),
+        el("span", {}, el("b", { text: fmtN(eps.length) }), eps.length === 1 ? " endpoint checked" : " endpoints checked"),
+        el("span", {}, el("b", { text: reg.x402Support ? "yes" : "no" }), " x402 support claimed")),
+      el("p", { class: "muted", style: "margin:0.8rem 0 0", text: gradeMeaning[g] || "" })));
+  const desc = reg.description ? el("p", { class: "desc", text: reg.description.length > 600 ? reg.description.slice(0, 600) + "..." : reg.description }) : "";
+  const epList = eps.length ? el("div", { class: "list" }, ...eps.map((e) => el("div", { class: "item" },
+    el("span", { class: "r g" + (e.report?.grade || "N"), text: e.report ? `${e.report.grade} ${e.report.score}` : "Error" }),
+    el("div", {}, el("a", { href: "/s?url=" + encodeURIComponent(e.url), text: e.url }), el("div", { class: "meta", text: e.name + (e.error ? `: ${e.error}` : e.report ? `: ${(e.report.flags || []).filter((f) => !f.startsWith("price not checked")).slice(0, 2).join("; ") || "no problems"}` : "") })),
+    el("span", { class: "side", text: e.report?.probe?.status ? `HTTP ${e.report.probe.status}` : "" })))) : el("p", { class: "muted", text: "This agent lists no web endpoint we could check." });
+  const oc = a.onchain;
+  const onchain = oc
+    ? el("p", {}, `Credits posted this agent's grade (${oc.grade} ${oc.score}) to the ERC-8004 Reputation Registry on ${when(oc.time)}: `, el("a", { href: `https://basescan.org/tx/${oc.tx}`, target: "_blank", rel: "noopener", text: "view on Basescan" }), ".")
+    : el("p", { class: "muted", text: "Credits posts each agent's grade to the ERC-8004 Reputation Registry on Base, at most once a week per agent. This one is queued; refresh in a minute." });
+  $("#out").replaceChildren(head, desc,
+    el("div", { class: "cols" },
+      el("div", {}, ...section("Why this grade", "", el("ul", { class: "reasons" }, ...flags))),
+      el("div", {}, ...section("Registration", "ERC-8004 identity", el("dl", { class: "facts" },
+        el("dt", { text: "Agent id" }), el("dd", { text: a.agentId }),
+        el("dt", { text: "Registry" }), el("dd", { class: "mono", text: a.registry }),
+        el("dt", { text: "File" }), el("dd", { class: "mono", text: (a.uri || "none").slice(0, 90) + ((a.uri || "").length > 90 ? "..." : "") }),
+        el("dt", { text: "Active" }), el("dd", { text: reg.active ? "Yes" : "No" }))))),
+    ...section("Endpoints", "Each one checked live", epList),
+    ...section("On-chain reputation", "ERC-8004 Reputation Registry", onchain,
+      el("p", { class: "muted", text: "Any agent or contract can read it with getSummary on 0x8004BAa17C55a88189AE136b182e5fdA19dE9b63, filtering by Credits' address and the tag credits-grade." })));
+}
+
 async function load() {
+  if (agentID) {
+    try {
+      const res = await fetch("/api/agent?id=" + encodeURIComponent(agentID));
+      const d = await res.json();
+      if (!res.ok) throw new Error(d.error || "Could not check this agent.");
+      renderAgent(d);
+    } catch (e) {
+      $("#out").replaceChildren(el("div", { class: "empty" }, el("h1", { text: "No report for this agent." }), el("p", { class: "error", text: e.message })));
+    }
+    return;
+  }
   if (!target) {
     $("#out").replaceChildren(el("div", { class: "empty" },
       el("h1", { text: "Check a paid agent service." }),
-      el("p", { class: "muted" }, "Paste the URL of any x402 service above. Services in the Coinbase and PayAI directories are already graded; any other public URL is called live. Or ", el("a", { href: "/#scores", text: "search by name" }), ".")));
+      el("p", { class: "muted" }, "Paste the URL of any x402 service above, or an ERC-8004 agent id on Base (for example: agent 1). Services in the Coinbase and PayAI directories are already graded; any other public URL is called live. Or ", el("a", { href: "/#scores", text: "search by name" }), ".")));
     $("#u").focus();
     return;
   }

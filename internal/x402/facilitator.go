@@ -56,6 +56,24 @@ func (f *Facilitator) FeePayer(ctx context.Context, network string) (string, err
 	return "", fmt.Errorf("x402: facilitator %s does not support exact on %s", f.URL, network)
 }
 
+// Supports checks that the facilitator settles "exact" on network.
+func (f *Facilitator) Supports(ctx context.Context, network string) error {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, f.URL+"/supported", nil)
+	if err != nil {
+		return err
+	}
+	var s Supported
+	if err := f.do(req, &s); err != nil {
+		return err
+	}
+	for _, k := range s.Kinds {
+		if k.X402Version == Version && k.Scheme == SchemeExact && k.Network == network {
+			return nil
+		}
+	}
+	return fmt.Errorf("x402: facilitator %s does not support exact on %s", f.URL, network)
+}
+
 type facilitatorRequest struct {
 	X402Version         int            `json:"x402Version"`
 	PaymentPayload      PaymentPayload `json:"paymentPayload"`

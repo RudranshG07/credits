@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"net/http"
 	"strconv"
+	"strings"
 	"sync"
 )
 
@@ -19,7 +20,13 @@ type Paywall struct {
 	Facilitator *Facilitator
 	Network     string
 	Asset       string // "0.0.0" for HBAR
-	FeePayer    string // from the facilitator's /supported
+	FeePayer    string // from the facilitator's /supported (Hedera)
+	// Extra goes into every requirement, e.g. the EIP-712 domain of an
+	// EVM token ({"name": "USD Coin", "version": "2"}).
+	Extra map[string]any
+	// OnSettled, if set, runs after a payment settles and before the
+	// response is released: the place to book revenue.
+	OnSettled func(r *http.Request, payer string, req Requirements, sr SettleResponse)
 
 	mu    sync.Mutex
 	spent map[string]bool // payload hashes already settled or in flight
@@ -31,6 +38,15 @@ func NewPaywall(ctx context.Context, f *Facilitator, network, asset string) (*Pa
 		return nil, err
 	}
 	return &Paywall{Facilitator: f, Network: network, Asset: asset, FeePayer: fp, spent: map[string]bool{}}, nil
+}
+
+// NewEVMPaywall takes payment in an EIP-3009 token (USDC) on an EVM network
+// such as eip155:8453 (Base), through a facilitator that settles "exact".
+func NewEVMPaywall(ctx context.Context, f *Facilitator, network, asset, tokenName, tokenVersion string) (*Paywall, error) {
+	if err := f.Supports(ctx, network); err != nil {
+		return nil, err
+	}
+	return &Paywall{Facilitator: f, Network: network, Asset: asset, Extra: map[string]any{"name": tokenName, "version": tokenVersion}, spent: map[string]bool{}}, nil
 }
 
 type paymentKey struct{}
@@ -53,9 +69,22 @@ type Offer struct {
 	PayTo       string // Hedera account id
 	Description string
 	ServiceName string
+	// Extensions are advertised in the 402 response, e.g. "bazaar" so
+	// directories can list the resource.
+	Extensions map[string]any
+	// ResourceURL, if set, names the resource instead of the request URL,
+	// so a directory lists one endpoint rather than one entry per query.
+	ResourceURL string
 }
 
 func (p *Paywall) requirements(o Offer) Requirements {
+	extra := map[string]any{}
+	for k, v := range p.Extra {
+		extra[k] = v
+	}
+	if p.FeePayer != "" {
+		extra["feePayer"] = p.FeePayer
+	}
 	return Requirements{
 		Scheme:            SchemeExact,
 		Network:           p.Network,
@@ -63,38 +92,72 @@ func (p *Paywall) requirements(o Offer) Requirements {
 		Asset:             p.Asset,
 		PayTo:             o.PayTo,
 		MaxTimeoutSeconds: 120,
-		Extra:             map[string]any{"feePayer": p.FeePayer},
+		Extra:             extra,
 	}
+}
+
+// Choice is one way to pay for a resource: a paywall on one network and
+// the price there.
+type Choice struct {
+	Wall  *Paywall
+	Offer func(*http.Request) Offer
 }
 
 // Protect wraps next so it runs only for a request carrying a valid payment.
 // offer may depend on the request (e.g. a per-source payTo).
 func (p *Paywall) Protect(offer func(*http.Request) Offer, next http.Handler) http.Handler {
+	return ProtectAny(next, Choice{Wall: p, Offer: offer})
+}
+
+// ProtectAny accepts payment through any of the choices: the 402 response
+// lists them all, and a payment is verified and settled by the paywall of
+// the network the client chose.
+func ProtectAny(next http.Handler, choices ...Choice) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		o := offer(r)
-		req := p.requirements(o)
-		resource := Resource{URL: requestURL(r), Description: o.Description, MimeType: "application/json", ServiceName: o.ServiceName}
+		reqs := make([]Requirements, len(choices))
+		var first Offer
+		for i, c := range choices {
+			o := c.Offer(r)
+			if i == 0 {
+				first = o
+			}
+			reqs[i] = c.Wall.requirements(o)
+		}
+		resource := Resource{URL: requestURL(r), Description: first.Description, MimeType: "application/json", ServiceName: first.ServiceName}
+		if first.ResourceURL != "" {
+			resource.URL = first.ResourceURL
+		}
+		challenge := func(msg string) { writeChallenge(w, resource, reqs, first.Extensions, msg) }
 
 		sig := r.Header.Get(HeaderSignature)
 		if sig == "" {
-			p.challenge(w, resource, req, "PAYMENT-SIGNATURE header is required")
+			challenge("PAYMENT-SIGNATURE header is required")
 			return
 		}
 		var payload PaymentPayload
 		if err := DecodeHeader(sig, &payload); err != nil {
-			p.challenge(w, resource, req, "invalid PAYMENT-SIGNATURE header")
+			challenge("invalid PAYMENT-SIGNATURE header")
 			return
 		}
-		// The client must have accepted exactly what we asked for.
+		// The client must have accepted exactly one of the options we gave.
 		a := payload.Accepted
-		if a.Scheme != req.Scheme || a.Network != req.Network || a.Amount != req.Amount ||
-			a.Asset != req.Asset || a.PayTo != req.PayTo || a.FeePayer() != req.FeePayer() {
-			p.challenge(w, resource, req, "payment does not match requirements")
+		var p *Paywall
+		var req Requirements
+		for i, c := range choices {
+			q := reqs[i]
+			if a.Scheme == q.Scheme && a.Network == q.Network && a.Amount == q.Amount &&
+				strings.EqualFold(a.Asset, q.Asset) && strings.EqualFold(a.PayTo, q.PayTo) && a.FeePayer() == q.FeePayer() {
+				p, req = c.Wall, q
+				break
+			}
+		}
+		if p == nil {
+			challenge("payment does not match requirements")
 			return
 		}
 		key := payloadKey(payload)
 		if !p.claim(key) {
-			p.challenge(w, resource, req, "payment already used")
+			challenge("payment already used")
 			return
 		}
 
@@ -110,7 +173,7 @@ func (p *Paywall) Protect(offer func(*http.Request) Offer, next http.Handler) ht
 					msg += ": " + vr.InvalidMessage
 				}
 			}
-			p.challenge(w, resource, req, msg)
+			challenge(msg)
 			return
 		}
 
@@ -133,8 +196,11 @@ func (p *Paywall) Protect(offer func(*http.Request) Offer, next http.Handler) ht
 			}
 			h, _ := EncodeHeader(sr)
 			w.Header().Set(HeaderResponse, h)
-			p.challenge(w, resource, req, "settlement failed: "+sr.ErrorReason)
+			challenge("settlement failed: " + sr.ErrorReason)
 			return
+		}
+		if p.OnSettled != nil {
+			p.OnSettled(r, vr.Payer, req, sr)
 		}
 		h, _ := EncodeHeader(sr)
 		rec.header.Set(HeaderResponse, h)
@@ -142,8 +208,8 @@ func (p *Paywall) Protect(offer func(*http.Request) Offer, next http.Handler) ht
 	})
 }
 
-func (p *Paywall) challenge(w http.ResponseWriter, res Resource, req Requirements, msg string) {
-	pr := PaymentRequired{X402Version: Version, Error: msg, Resource: res, Accepts: []Requirements{req}}
+func writeChallenge(w http.ResponseWriter, res Resource, reqs []Requirements, ext map[string]any, msg string) {
+	pr := PaymentRequired{X402Version: Version, Error: msg, Resource: res, Accepts: reqs, Extensions: ext}
 	h, _ := EncodeHeader(pr)
 	w.Header().Set(HeaderRequired, h)
 	w.Header().Set("Content-Type", "application/json")

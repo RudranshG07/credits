@@ -50,23 +50,26 @@ import (
 )
 
 type server struct {
-	verifier *score.Verifier
-	limits   *limiter
-	scores   *score.Store
-	disputes *score.DisputeLog
-	started  time.Time
-	scoreFee int64
-	agent    *agent.Agent
-	chain    *chain.Chain
-	engine   *engine.Engine
-	llm      *llm.Client
-	store    *store.Store
-	paywall  *x402.Paywall
-	topic    hiero.TopicID
-	apiFee   int64
-	own      map[string]bool // our own accounts, to tell outside revenue apart
-	shopMu   sync.Mutex
-	pending  sync.Map // txID -> *pendingSplit
+	verifier  *score.Verifier
+	limits    *limiter
+	scores    *score.Store
+	disputes  *score.DisputeLog
+	chainID   *onchain // ERC-8004 on Base
+	started   time.Time
+	scoreFee  int64
+	agent     *agent.Agent
+	chain     *chain.Chain
+	engine    *engine.Engine
+	llm       *llm.Client
+	store     *store.Store
+	paywall   *x402.Paywall
+	basePay   *x402.Paywall // USDC on Base, nil if not configured
+	scoreUSDC int64         // price of a paid lookup in USDC atomic units
+	topic     hiero.TopicID
+	apiFee    int64
+	own       map[string]bool // our own accounts, to tell outside revenue apart
+	shopMu    sync.Mutex
+	pending   sync.Map // txID -> *pendingSplit
 }
 
 type pendingSplit struct {
@@ -96,6 +99,11 @@ func main() {
 	mux.HandleFunc("GET /docs", func(w http.ResponseWriter, r *http.Request) { http.ServeFileFS(w, r, static, "docs.html") })
 	mux.HandleFunc("GET /s", func(w http.ResponseWriter, r *http.Request) { http.ServeFileFS(w, r, static, "service.html") })
 	mux.HandleFunc("GET /api/service", s.handleService)
+	mux.HandleFunc("GET /api/agent", s.handleAgent)
+	mux.HandleFunc("GET /agent.json", s.handleRegistration)
+	mux.HandleFunc("GET /.well-known/agent-registration.json", s.handleRegistration)
+	mux.HandleFunc("GET /agent", func(w http.ResponseWriter, r *http.Request) { http.ServeFileFS(w, r, static, "agent.html") })
+	mux.HandleFunc("GET /a", func(w http.ResponseWriter, r *http.Request) { http.ServeFileFS(w, r, static, "service.html") })
 	mux.HandleFunc("POST /api/dispute", s.handleDispute)
 	mux.HandleFunc("GET /api/status", s.handleStatus)
 	mux.HandleFunc("GET /openapi.json", s.handleOpenAPI)
@@ -109,9 +117,7 @@ func main() {
 	mux.Handle("GET /mcp", s.mcpHandler())
 	mux.HandleFunc("GET /badge", s.handleBadge)
 	mux.HandleFunc("GET /api/reports", s.handleReports)
-	mux.Handle("GET /v1/score", s.paywall.Protect(func(*http.Request) x402.Offer {
-		return x402.Offer{Amount: s.scoreFee, PayTo: s.chain.Operator.ID.String(), Description: "Credits score: credit check one paid AI agent service before paying it", ServiceName: "Credits"}
-	}, http.HandlerFunc(s.handlePaidScore)))
+	mux.Handle("GET /v1/score", x402.ProtectAny(http.HandlerFunc(s.handlePaidScore), s.scoreChoices()...))
 	mux.HandleFunc("GET /api/config", s.handleConfig)
 	mux.HandleFunc("GET /api/audit", s.handleAudit)
 	mux.HandleFunc("GET /api/health", func(w http.ResponseWriter, _ *http.Request) { writeJSON(w, 200, map[string]any{"ok": true}) })
@@ -226,6 +232,27 @@ func build() (*server, error) {
 	srv := &server{scores: scores, disputes: score.OpenDisputes(config.Get("DISPUTES_PATH", "data/disputes.jsonl")), started: time.Now(), verifier: score.NewVerifier(), limits: newLimiter(), scoreFee: config.Int("SCORE_FEE_TINYBAR", 1_000_000), agent: ag, chain: ch, engine: eng, llm: model, store: st, paywall: pw, topic: topic,
 		apiFee: config.Int("API_FEE_TINYBAR", 5_000_000), own: own}
 	ag.OnPurchase = srv.houseReports
+	pw.OnSettled = srv.bookFee
+	srv.chainID = newOnchain()
+	if ch.Dry && srv.chainID != nil {
+		srv.chainID.path = "" // a dry run reads agents but never posts to Base
+	}
+	if to := config.Get("BASE_PAY_TO", ""); to != "" {
+		bctx, bcancel := context.WithTimeout(context.Background(), 20*time.Second)
+		defer bcancel()
+		bp, err := x402.NewEVMPaywall(bctx, x402.NewFacilitator(config.Get("BASE_FACILITATOR_URL", "https://facilitator.payai.network")), "eip155:8453", usdcBase, "USD Coin", "2")
+		if err != nil {
+			slog.Warn("USDC on Base disabled", "err", err)
+		} else {
+			bp.OnSettled = srv.bookFee
+			srv.basePay, srv.scoreUSDC = bp, config.Int("SCORE_FEE_USDC", 10_000) // $0.01
+			for _, a := range []string{to, config.Get("BASE_AGENT_ADDRESS", "")} {
+				if a != "" {
+					own[strings.ToLower(a)] = true
+				}
+			}
+		}
+	}
 	return srv, nil
 }
 
@@ -370,13 +397,7 @@ func (s *server) handlePaidScore(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 400, map[string]string{"error": err.Error()})
 		return
 	}
-	pay, _ := x402.PaymentFrom(r.Context())
-	payer := ""
-	if pay != nil {
-		payer = pay.Payer
-	}
-	_ = s.store.Add(store.Record{Kind: "api_fee", Outside: !s.own[payer], FeeTinybar: s.scoreFee, Payer: payer, Request: "score " + rep.Resource})
-	writeJSON(w, 200, rep)
+	writeJSON(w, 200, rep) // the fee is booked by bookFee once payment settles
 }
 
 // handleReport takes an outcome report from an agent that paid a service.

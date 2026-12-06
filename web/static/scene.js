@@ -203,12 +203,13 @@ async function main() {
     },
   };
 
+  // Five x402 services as Credits sees them, worst grade to best.
   const SOURCES = [
-    { name: "TopPicks Daily", art: "glitch", role: "Top 10 lists", note: "Flagged, earns 0" },
-    { name: "DealPulse", art: "pulse", role: "Deals", note: "Paid per call" },
-    { name: "ReviewDigest", art: "stars", role: "Owner reviews", note: "Paid per call" },
-    { name: "PriceTrail", art: "chart", role: "Price history", note: "Paid per call" },
-    { name: "LabBench", art: "dial", role: "Lab measurements", note: "Decisive, moved the pick" },
+    { name: "Grade F", art: "glitch", role: "Hides instructions for AI", note: "Never paid" },
+    { name: "Grade D", art: "pulse", role: "Does not answer", note: "Blocked before payment" },
+    { name: "Grade C", art: "stars", role: "Cannot be paid", note: "Pay with care" },
+    { name: "Grade B", art: "chart", role: "No usage history yet", note: "Fine to pay" },
+    { name: "Grade A", art: "dial", role: "Answers, payable, real usage", note: "Safe to pay" },
   ];
 
   const cardFaces = SOURCES.map((s, i) => {
@@ -219,7 +220,7 @@ async function main() {
         g.strokeRect(30, 30, 708, 1006);
         g.font = MONO(28);
         g.textAlign = "left";
-        g.fillText(`SOURCE ${String(i + 1).padStart(2, "0")} / 05`, 64, 96);
+        g.fillText(`SERVICE ${String(i + 1).padStart(2, "0")} / 05`, 64, 96);
         g.textAlign = "right";
         g.fillText("X402", 704, 96);
         g.fillRect(64, 118, 640, 2);
@@ -251,7 +252,7 @@ async function main() {
         g.fillRect(64, 76, 22, 22);
         g.fillStyle = "#f1f1ee";
         g.font = MONO(28);
-        g.fillText("RESEARCH, PAID BY INFLUENCE", 104, 98);
+        g.fillText("CREDIT CHECKED BEFORE PAYMENT", 104, 98);
         g.font = DISPLAY(150);
         g.fillText("Credits", 56, 990);
       },
@@ -268,7 +269,7 @@ async function main() {
         g.fillText("Credits", 18, 128);
         g.font = MONO(22);
         g.textAlign = "right";
-        g.fillText("RESEARCH IN / RECEIPT OUT", 900, 124);
+        g.fillText("SERVICE IN / REPORT OUT", 900, 124);
       },
       "rgba(0,0,0,0)",
       "#262626",
@@ -306,7 +307,7 @@ async function main() {
     g.font = DISPLAY(84);
     g.fillText("Credits", 256, 112);
     g.font = MONO(17);
-    g.fillText("ONE PURCHASE / ONE RECEIPT", 256, 150);
+    g.fillText("ONE CHECK / ONE REPORT", 256, 150);
     const dashes = (y) => {
       for (let x = 30; x < 482; x += 14) g.fillRect(x, y, 8, 2);
     };

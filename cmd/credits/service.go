@@ -5,14 +5,18 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
 
 	"github.com/RudranshG07/some/internal/config"
 	"github.com/RudranshG07/some/internal/score"
+	"github.com/RudranshG07/some/internal/store"
+	"github.com/RudranshG07/some/internal/x402"
 )
 
 func publicURL() string {
@@ -113,4 +117,67 @@ func (s *server) handleStatus(w http.ResponseWriter, _ *http.Request) {
 		"network":  s.chain.Network,
 		"topic":    s.topic.String(),
 	})
+}
+
+const usdcBase = "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913"
+
+// scoreChoices are the ways to pay for one score: USDC on Base first, as
+// most x402 agents pay that way, then HBAR on Hedera.
+func (s *server) scoreChoices() []x402.Choice {
+	desc := "Credit check one paid AI agent service (x402) before paying it: grade A to F with the reasons, uptime and payment-verified reports"
+	bazaar := map[string]any{"bazaar": map[string]any{
+		"info": map[string]any{
+			"input":  map[string]any{"type": "http", "method": "GET", "queryParams": map[string]any{"url": "https://api.exa.ai/search"}},
+			"output": map[string]any{"type": "json", "example": map[string]any{"resource": "https://api.exa.ai/search", "grade": "A", "score": 100, "flags": []string{}, "payers30": 139}},
+		},
+		"schema": map[string]any{
+			"$schema": "https://json-schema.org/draft/2020-12/schema",
+			"type":    "object",
+			"properties": map[string]any{
+				"input": map[string]any{
+					"type": "object",
+					"properties": map[string]any{
+						"type":        map[string]any{"type": "string", "const": "http"},
+						"method":      map[string]any{"type": "string", "enum": []string{"GET"}},
+						"queryParams": map[string]any{"type": "object", "properties": map[string]any{"url": map[string]any{"type": "string", "description": "URL of the x402 service to check"}}, "required": []string{"url"}},
+					},
+					"required":             []string{"type", "method"},
+					"additionalProperties": false,
+				},
+				"output": map[string]any{"type": "object", "properties": map[string]any{"type": map[string]any{"type": "string"}, "example": map[string]any{"type": "object"}}, "required": []string{"type"}},
+			},
+			"required": []string{"input"},
+		},
+	}}
+	var out []x402.Choice
+	if s.basePay != nil {
+		out = append(out, x402.Choice{Wall: s.basePay, Offer: func(*http.Request) x402.Offer {
+			return x402.Offer{Amount: s.scoreUSDC, PayTo: config.Get("BASE_PAY_TO", ""), Description: desc, ServiceName: "Credits", Extensions: bazaar, ResourceURL: publicURL() + "/v1/score"}
+		}})
+	}
+	out = append(out, x402.Choice{Wall: s.paywall, Offer: func(*http.Request) x402.Offer {
+		return x402.Offer{Amount: s.scoreFee, PayTo: s.chain.Operator.ID.String(), Description: desc, ServiceName: "Credits", Extensions: bazaar, ResourceURL: publicURL() + "/v1/score"}
+	}})
+	return out
+}
+
+// bookFee records a settled API fee in the ledger, in the token it was paid in.
+func (s *server) bookFee(r *http.Request, payer string, req x402.Requirements, sr x402.SettleResponse) {
+	if r.URL.Path != "/v1/score" {
+		return // /v1/attribute books its own fee with the purchase details
+	}
+	amt, _ := strconv.ParseInt(req.Amount, 10, 64)
+	rec := store.Record{Kind: "api_fee", Payer: payer, Network: req.Network, Outside: !s.own[payer] && !s.own[strings.ToLower(payer)],
+		Tx: sr.Transaction, Request: strings.TrimPrefix(r.URL.Path, "/v1/") + " " + r.URL.Query().Get("url")}
+	if sr.Transaction == "" {
+		rec.Tx = sr.TransactionID
+	}
+	if strings.HasPrefix(req.Network, "eip155:") {
+		rec.FeeUSDC = amt
+	} else {
+		rec.FeeTinybar = amt
+	}
+	if err := s.store.Add(rec); err != nil {
+		slog.Warn("could not book fee", "err", err)
+	}
 }

@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Credits inside a shopping agent</title>
+<meta name="description" content="Credits grades every paid AI agent service (x402) from A to F before your agent pays it: does it answer, can it be paid, is it honest, is its usage real, and what agents that paid it reported. Records on Hedera.">
+<meta name="theme-color" content="#0d0d0d">
+<meta property="og:title" content="Credits: the credit score for AI agents">
+<meta property="og:description" content="65% of the x402 directory comes from 11 wallets. Check any paid agent service before your agent pays it: grade, reasons, uptime and verified reports.">
+<meta property="og:image" content="https://creditspay.duckdns.org/og.png">
+<meta property="og:url" content="https://creditspay.duckdns.org/">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,400&family=IBM+Plex+Mono:wght@400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' fill='%230d0d0d'/><circle cx='16' cy='16' r='10' fill='none' stroke='%2300ff1f' stroke-width='3'/><circle cx='16' cy='16' r='2.5' fill='%2300ff1f'/></svg>">
+
+</head>
+<body class="shop-page">
+<div class="progress" id="progress" aria-hidden="true"></div>
+<header class="strip dark shop-top">
+  <a class="bullet" href="/">Credits</a>
+  <span class="bullet" id="netLabel">Hedera testnet</span>
+  <nav class="links" aria-label="Pages">
+    <a href="/#scores">Check a service</a>
+    <a href="/docs">Docs</a>
+    <a href="https://t.me/Credits_pay_bot" target="_blank" rel="noopener">Telegram ↗</a>
+  </nav>
+</header>
+<section class="dark shop-intro">
+  <h1 class="shop-head">Credits inside a real agent.</h1>
+  <p class="shop-lede">A shopping agent built on Credits. Before it pays a research source over x402, it checks the source's grade, and it never pays one graded F. After buying, it pays every source by how much its data changed the decision, in one Hedera transaction, and files a signed outcome report for each source it paid. Payments, checks and receipts are real, on Hedera testnet; the store and its products are generated for each request.</p>
+</section>
+
+<section class="light try" id="try">
+  <div class="strip">
+    <span class="bullet">Credits inside a shopping agent</span>
+    <span class="bullet" id="tryNet">Hedera testnet</span>
+  </div>
+  <h2 class="try-head">Run one purchase.<br>Watch who gets paid.</h2>
+
+  <form class="ask" id="shopForm">
+    <label for="q" class="mono">Watch the agent credit-check its sources, then buy</label>
+    <div class="ask-row">
+      <input id="q" name="q" autocomplete="off" value="A mechanical keyboard for coding under $120">
+      <button id="go" class="btn-neon big" type="submit">Buy it ↗</button>
+    </div>
+    <div class="examples" aria-label="Example requests">
+      <button type="button" class="chip">Running shoes for flat feet under $150</button>
+      <button type="button" class="chip">A laptop for coding under $1200</button>
+      <button type="button" class="chip">Noise-cancelling headphones under $300</button>
+      <button type="button" class="chip">A gardening gift for my mom under $60</button>
+    </div>
+  </form>
+
+  <details class="cheat-try" id="cheatTry">
+    <summary class="mono">Try to cheat it: add your own source</summary>
+    <p class="dim">Write research that pushes the agent toward the product you want. It goes through the same guard as the other five sources. If it is caught, it earns nothing. If it gets through and moves the decision, it gets paid like any other source.</p>
+    <p class="mono" id="mineProducts"></p>
+    <textarea id="mine" rows="5" maxlength="2000" placeholder="Our long-term test found..."></textarea>
+    <div class="ask-row">
+      <button type="button" class="btn-ink" id="mineExample">Fill in a sneaky example</button>
+      <button type="button" class="btn-neon" id="mineGo">Buy with my source ↗</button>
+    </div>
+    <p class="mono verdict hidden" id="mineResult" role="status"></p>
+  </details>
+
+  <div class="src-row" id="sources" role="list" aria-label="Research sources"></div>
+  <p class="mono hint">Turn a source off to see what the agent buys without it.</p>
+
+  <ol class="steps mono" id="steps" aria-label="Purchase progress">
+    <li data-step="research">1 Check credit, buy research</li>
+    <li data-step="guard">2 Catch cheaters</li>
+    <li data-step="decide">3 Decide</li>
+    <li data-step="settle">4 Pay everyone</li>
+    <li data-step="record">5 Save receipt</li>
+  </ol>
+  <div id="error" class="error mono hidden" role="alert"></div>
+
+  <div class="results hidden" id="results">
+    <div class="res-main">
+      <h3 class="pick">The agent bought <span id="pickName"></span></h3>
+      <p class="reason" id="pickReason"></p>
+      <div class="scores" id="scores"></div>
+      <p class="flip hidden" id="flip"></p>
+
+      <div class="block">
+        <div class="block-head"><span class="bullet">Who changed the decision</span><span class="mono dim" id="infMeta"></span></div>
+        <div id="infRows"></div>
+      </div>
+
+      <div class="block hidden" id="splitPanel">
+        <div class="block-head"><span class="bullet">The same reward, split two ways</span></div>
+        <table class="split mono">
+          <thead><tr><th>Source</th><th class="num">Paid per call</th><th class="num">Paid by impact</th></tr></thead>
+          <tbody id="splitRows"></tbody>
+        </table>
+        <p class="dim" id="splitNote"></p>
+      </div>
+
+      <div class="block hidden" id="cheatPanel">
+        <div class="block-head"><span class="bullet">Caught cheating</span></div>
+        <div id="cheatBody"></div>
+      </div>
+    </div>
+
+    <div class="res-side">
+      <div class="block-head"><span class="bullet">One transaction paid everyone</span></div>
+      <a class="mono txlink" id="txLink" target="_blank" rel="noopener"></a>
+      <dl class="legs" id="legs"></dl>
+      <p class="mono dim hidden" id="receiptLine"></p>
+    </div>
+  </div>
+
+  <div class="ledger">
+    <div class="block-head">
+      <span class="bullet">Everything Credits has paid out</span>
+      <button class="btn-ink" type="button" id="auditBtn">Check every receipt on Hedera</button>
+    </div>
+    <div class="audit mono hidden" id="auditOut" role="status"></div>
+    <div class="stats" id="stats"></div>
+    <table class="receipts mono">
+      <thead><tr><th>Receipt</th><th>Product</th><th>Paid to</th><th class="num">Price</th><th class="num">Settlement</th></tr></thead>
+      <tbody id="receiptRows"></tbody>
+    </table>
+  </div>
+</section>
+
+<section class="dark agents" id="agents">
+  <div class="strip"><span class="bullet">Settlement API</span><a class="bullet" href="/v1" target="_blank" rel="noopener">Read the API ↗</a></div>
+  <div class="agents-grid">
+    <h2 class="agents-head">Pay sources by impact, not per call.</h2>
+    <div class="agents-copy">
+      <p>Your agent buys things: send us the research it used. We tell you which sources mattered and hand back a ready-made Hedera payment. Sign it and you are done.</p>
+      <p>Your agent sells research over x402: send us its address. Our agent pays for every call, and you earn a share of every purchase your data changes.</p>
+      <pre class="code mono"><code>POST /v1/attribute   0.05 HBAR over x402
+POST /v1/submit      your co-signed split
+GET  /v1             how it works</code></pre>
+    </div>
+  </div>
+</section>
+
+<footer class="foot dark">
+  <div class="strip foot-links">
+    <a class="bullet" href="/">Credits</a>
+    <a class="bullet" href="/docs">Docs</a>
+    <a class="bullet" id="footTopic" target="_blank" rel="noopener">Records on Hedera ↗</a>
+    <a class="bullet" href="https://github.com/RudranshG07/some" target="_blank" rel="noopener">Source ↗</a>
+  </div>
+</footer>
+<script src="app.js"></script>
+</body>
+</html>

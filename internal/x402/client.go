@@ -81,7 +81,7 @@ func (c *Client) Do(ctx context.Context, method, url string, body []byte, header
 		return nil, err
 	}
 	res := pr.Resource
-	sig, err := EncodeHeader(PaymentPayload{X402Version: Version, Resource: &res, Accepted: *chosen, Payload: payload})
+	sig, err := EncodeHeader(PaymentPayload{X402Version: Version, Resource: &res, Accepted: *chosen, Payload: payload, Extensions: pr.Extensions})
 	if err != nil {
 		return nil, err
 	}

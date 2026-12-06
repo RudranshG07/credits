@@ -341,3 +341,9 @@ table.split tr.top td:last-child { font-weight: 700; }
 .foot .strip { padding-top: 1.1rem; padding-bottom: 0.4rem; }
 .foot-links { justify-content: flex-start; gap: 0.8rem 1.8rem; padding-bottom: 1.6rem !important; opacity: 0.75; }
 @media (max-width: 759px) { .hero-row { flex-direction: column; } }
+
+.shop-top { border-bottom: 1px solid rgba(241, 241, 238, 0.15); }
+.shop-intro { padding: clamp(2.5rem, 6vw, 5rem) var(--side) clamp(2rem, 5vw, 3.5rem); }
+.shop-head { font: 400 clamp(2.8rem, 8vw, 7.5rem)/0.9 var(--display); letter-spacing: -0.045em; max-width: 14ch; }
+.shop-lede { margin-top: 1.6rem; max-width: 62ch; opacity: 0.75; }
+.shop-page .try { z-index: 1; }

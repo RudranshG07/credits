@@ -23,7 +23,10 @@ type Record struct {
 	HCSSeq     uint64          `json:"hcsSeq,omitempty"`
 	Payouts    []Payout        `json:"payouts,omitempty"`
 	Research   []ResearchSpend `json:"research,omitempty"`
-	FeeTinybar int64           `json:"feeTinybar,omitempty"` // api_fee
+	FeeTinybar int64           `json:"feeTinybar,omitempty"` // api_fee paid in HBAR
+	FeeUSDC    int64           `json:"feeUsdc,omitempty"`    // api_fee paid in USDC, 6 decimals
+	Network    string          `json:"network,omitempty"`    // where the fee was paid, e.g. eip155:8453
+	Tx         string          `json:"tx,omitempty"`         // settlement transaction of the fee
 	Payer      string          `json:"payer,omitempty"`
 	Detail     json.RawMessage `json:"detail,omitempty"`
 }
@@ -104,18 +107,21 @@ type Earner struct {
 }
 
 type Ledger struct {
-	Purchases         int      `json:"purchases"`
-	VolumeTinybar     int64    `json:"volumeTinybar"`
-	ToSources         int64    `json:"toSourcesTinybar"`
-	ResearchSpend     int64    `json:"researchSpendTinybar"`
-	Rebates           int64    `json:"rebatesTinybar"`
-	CreditsCut        int64    `json:"creditsCutTinybar"`
-	CreditsCutOutside int64    `json:"creditsCutOutsideTinybar"`
-	APIFees           int64    `json:"apiFeesTinybar"` // always outside revenue
-	APICalls          int      `json:"apiCalls"`
-	OutsideTeamsPaid  int      `json:"outsideTeamsPaid"`
-	Earners           []Earner `json:"earners"`
-	Recent            []Record `json:"recent"`
+	Purchases          int      `json:"purchases"`
+	VolumeTinybar      int64    `json:"volumeTinybar"`
+	ToSources          int64    `json:"toSourcesTinybar"`
+	ResearchSpend      int64    `json:"researchSpendTinybar"`
+	Rebates            int64    `json:"rebatesTinybar"`
+	CreditsCut         int64    `json:"creditsCutTinybar"`
+	CreditsCutOutside  int64    `json:"creditsCutOutsideTinybar"`
+	APIFees            int64    `json:"apiFeesTinybar"` // always outside revenue
+	APICalls           int      `json:"apiCalls"`
+	APIFeesUSDC        int64    `json:"apiFeesUsdc"`        // 6 decimals
+	OutsideAPIFeesUSDC int64    `json:"outsideApiFeesUsdc"` // from payers that are not ours
+	OutsideAPIFees     int64    `json:"outsideApiFeesTinybar"`
+	OutsideTeamsPaid   int      `json:"outsideTeamsPaid"`
+	Earners            []Earner `json:"earners"`
+	Recent             []Record `json:"recent"`
 }
 
 func (s *Store) Ledger(recent int) Ledger {
@@ -160,6 +166,11 @@ func (s *Store) Ledger(recent int) Ledger {
 		case "api_fee":
 			l.APICalls++
 			l.APIFees += r.FeeTinybar
+			l.APIFeesUSDC += r.FeeUSDC
+			if r.Outside {
+				l.OutsideAPIFees += r.FeeTinybar
+				l.OutsideAPIFeesUSDC += r.FeeUSDC
+			}
 		}
 	}
 	// Merge research-only rows into account rows with the same name.

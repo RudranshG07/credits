@@ -24,10 +24,12 @@ const (
 )
 
 type Resource struct {
-	URL         string `json:"url"`
-	Description string `json:"description,omitempty"`
-	MimeType    string `json:"mimeType,omitempty"`
-	ServiceName string `json:"serviceName,omitempty"`
+	URL         string   `json:"url"`
+	Description string   `json:"description,omitempty"`
+	MimeType    string   `json:"mimeType,omitempty"`
+	ServiceName string   `json:"serviceName,omitempty"`
+	Tags        []string `json:"tags,omitempty"`
+	IconURL     string   `json:"iconUrl,omitempty"`
 }
 
 type Requirements struct {
@@ -62,6 +64,9 @@ type PaymentPayload struct {
 	Resource    *Resource      `json:"resource,omitempty"`
 	Accepted    Requirements   `json:"accepted"`
 	Payload     map[string]any `json:"payload"`
+	// Extensions echoed by the client (e.g. "bazaar"), forwarded to the
+	// facilitator unchanged so the resource can be listed.
+	Extensions map[string]any `json:"extensions,omitempty"`
 }
 
 type VerifyResponse struct {
