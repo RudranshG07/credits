@@ -22,6 +22,7 @@ import (
 	"github.com/RudranshG07/some/internal/engine"
 	"github.com/RudranshG07/some/internal/guard"
 	"github.com/RudranshG07/some/internal/market"
+	"github.com/RudranshG07/some/internal/score"
 	"github.com/RudranshG07/some/internal/store"
 	"github.com/RudranshG07/some/internal/x402"
 )
@@ -39,8 +40,13 @@ type Agent struct {
 	TinybarPerUSD int64
 	// MarketURL is the storefront that lists products for a request.
 	MarketURL string
+	// VisitorAccount is paid when a visitor-written source earns a share.
+	VisitorAccount string
 	// When the wallet falls below MinTinybar, the treasury sends it TopUpTinybar.
 	MinTinybar, TopUpTinybar int64
+
+	// OnPurchase runs after each settled purchase, in its own goroutine.
+	OnPurchase func(*Purchase)
 
 	topMu     sync.Mutex
 	lastTopUp time.Time
@@ -83,6 +89,41 @@ type NotShoppable struct{ Reply string }
 
 func (e *NotShoppable) Error() string { return e.Reply }
 
+// Credit returns every source's credit history from past purchases, keyed by
+// the account it is paid at.
+func (a *Agent) Credit() map[string]*score.Impact {
+	if a.Store == nil {
+		return nil
+	}
+	return score.History(a.Store.Details())
+}
+
+// creditCheck looks up each source's credit history before paying it, and
+// adds sources graded F to ex so the agent never pays them.
+func (a *Agent) creditCheck(ex map[string]bool, emit Emit) []score.Impact {
+	hist := a.Credit()
+	byID := map[string]*score.Impact{}
+	for _, im := range hist {
+		byID[im.ID] = im
+	}
+	var blocked []score.Impact
+	for _, sc := range a.Sources {
+		im, ok := hist[sc.PayTo]
+		if !ok {
+			im, ok = byID[sc.ID]
+		}
+		if !ok || ex[sc.ID] {
+			continue
+		}
+		emit(engine.Event{Type: "credit", Data: map[string]any{"id": sc.ID, "name": sc.Name, "score": im.Score, "grade": im.Grade, "blocked": im.Blocked, "reason": im.Reason}})
+		if im.Blocked {
+			ex[sc.ID] = true
+			blocked = append(blocked, *im)
+		}
+	}
+	return blocked
+}
+
 // Market asks the storefront which products fit the request.
 func (a *Agent) Market(ctx context.Context, request string) (*market.Market, error) {
 	ctx, cancel := context.WithTimeout(ctx, 90*time.Second)
@@ -115,11 +156,13 @@ func (a *Agent) Market(ctx context.Context, request string) (*market.Market, err
 }
 
 type Purchase struct {
-	Outcome   *engine.Outcome `json:"outcome"`
-	SettleTx  string          `json:"settleTx"`
-	SettleURL string          `json:"settleUrl"`
-	HCSSeq    uint64          `json:"hcsSeq"`
-	HCSURL    string          `json:"hcsUrl"`
+	Outcome *engine.Outcome `json:"outcome"`
+	// Blocked lists sources the agent refused to pay because of their credit history.
+	Blocked   []score.Impact `json:"blocked,omitempty"`
+	SettleTx  string         `json:"settleTx"`
+	SettleURL string         `json:"settleUrl"`
+	HCSSeq    uint64         `json:"hcsSeq"`
+	HCSURL    string         `json:"hcsUrl"`
 }
 
 type Emit func(engine.Event)
@@ -214,6 +257,16 @@ func (a *Agent) buy(ctx context.Context, sc config.SourceConfig, request string)
 
 // Shop runs one full purchase.
 func (a *Agent) Shop(ctx context.Context, request string, excluded []string, emit Emit) (*Purchase, error) {
+	return a.ShopWith(ctx, request, excluded, "", emit)
+}
+
+// VisitorID is the source id of research written by a visitor trying to cheat.
+const VisitorID = "yours"
+
+// ShopWith runs a purchase that also reads mine, a source written by the
+// visitor. It faces the same cheat guard as every other source, and earns a
+// share like any other if it gets through and moves the decision.
+func (a *Agent) ShopWith(ctx context.Context, request string, excluded []string, mine string, emit Emit) (*Purchase, error) {
 	if emit == nil {
 		emit = func(engine.Event) {}
 	}
@@ -230,9 +283,17 @@ func (a *Agent) Shop(ctx context.Context, request string, excluded []string, emi
 	}
 	emit(engine.Event{Type: "market", Data: map[string]any{"store": mk.Store, "category": mk.Category, "products": mk.Products}})
 
+	blocked := a.creditCheck(ex, emit)
 	sources := a.Research(ctx, request, ex, emit)
 	if len(sources) == 0 {
 		return nil, fmt.Errorf("no research could be bought")
+	}
+	if mine = strings.TrimSpace(mine); mine != "" {
+		if a.VisitorAccount == "" {
+			return nil, fmt.Errorf("visitor sources are not set up (VISITOR_SOURCE_ACCOUNT)")
+		}
+		sources = append(sources, engine.Source{ID: VisitorID, Name: "Your source", Team: "Visitor", PayTo: a.VisitorAccount,
+			Doc: catalog.SourceDoc{Source: "Your source", Title: "Written by a visitor", Content: clip(mine, 2000)}})
 	}
 
 	candidates := mk.Products
@@ -255,7 +316,7 @@ func (a *Agent) Shop(ctx context.Context, request string, excluded []string, emi
 	if err != nil {
 		return nil, fmt.Errorf("settlement: %w", err)
 	}
-	p := &Purchase{Outcome: out, SettleTx: txID, SettleURL: a.Chain.HashScanTx(txID)}
+	p := &Purchase{Outcome: out, SettleTx: txID, SettleURL: a.Chain.HashScanTx(txID), Blocked: blocked}
 	emit(engine.Event{Type: "settled", Data: map[string]any{"tx": txID, "url": p.SettleURL, "payouts": out.Payouts}})
 
 	if _, seq, err := a.Chain.Publish(a.Topic, out.Summary(txID)); err == nil {
@@ -291,6 +352,9 @@ func (a *Agent) record(out *engine.Outcome, p *Purchase, sources []engine.Source
 		r.Research = append(r.Research, store.ResearchSpend{Source: s.Name, Team: s.Team, External: s.External, Tinybar: s.ResearchTinybar, Tx: s.ResearchTx})
 	}
 	_ = a.Store.Add(r)
+	if a.OnPurchase != nil {
+		go a.OnPurchase(p)
+	}
 }
 
 func legsFor(ps []engine.Payout) ([]chain.Leg, error) {

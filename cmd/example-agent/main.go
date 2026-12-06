@@ -14,17 +14,20 @@ import (
 	"bytes"
 	"context"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"flag"
 	"fmt"
 	"io"
 	"log"
 	"net/http"
+	"net/url"
 	"time"
 
 	hiero "github.com/hiero-ledger/hiero-sdk-go/v2/sdk"
 
 	"github.com/RudranshG07/some/internal/chain"
+	"github.com/RudranshG07/some/internal/score"
 	"github.com/RudranshG07/some/internal/x402"
 )
 
@@ -36,7 +39,19 @@ func main() {
 	srcA := flag.String("source-a", "", "payout account for source A")
 	srcB := flag.String("source-b", "", "payout account for source B")
 	network := flag.String("network", "hedera:testnet", "x402 network")
+	checkURL := flag.String("check", "", "only credit-check this x402 service URL, paying the score fee, and exit")
+	reportURL := flag.String("report", "", "file an outcome report for this service URL, then exit (needs -tx and -result)")
+	reportTx := flag.String("tx", "", "with -report: the transaction that paid the service")
+	result := flag.String("result", "delivered", "with -report: delivered, failed, wrong or tricked")
 	flag.Parse()
+	if *reportURL != "" && *id != "" && *key != "" {
+		fileReport(*base, *id, *key, *reportURL, *reportTx, *result)
+		return
+	}
+	if *checkURL != "" && *id != "" && *key != "" {
+		creditCheck(*base, *network, *id, *key, *checkURL)
+		return
+	}
 	if *id == "" || *key == "" || *merchant == "" || *srcA == "" || *srcB == "" {
 		log.Fatal("need -id, -key, -merchant, -source-a, -source-b")
 	}
@@ -121,6 +136,48 @@ func main() {
 	defer r2.Body.Close()
 	res, _ := io.ReadAll(r2.Body)
 	fmt.Printf("   %d %s\n", r2.StatusCode, res)
+}
+
+// creditCheck pays for one score over x402 and prints the verdict: what an
+// agent does before paying a service it has not used before.
+func creditCheck(base, network, id, key, service string) {
+	me, err := chain.ParseAccount(id, key)
+	check(err)
+	payer, err := x402.NewHederaPayer(network, me.ID, me.Key)
+	check(err)
+	client := x402.NewClient(payer, 5_000_000)
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+	resp, err := client.Do(ctx, http.MethodGet, base+"/v1/score?url="+url.QueryEscape(service), nil, nil)
+	check(err)
+	if resp.Status != 200 {
+		log.Fatalf("score: %d %s", resp.Status, resp.Body)
+	}
+	var r struct {
+		Grade string   `json:"grade"`
+		Score int      `json:"score"`
+		Flags []string `json:"flags"`
+	}
+	check(json.Unmarshal(resp.Body, &r))
+	fmt.Printf("paid the score fee, tx %s\n%s: grade %s, %d/100 %v\n", resp.Receipt.Settlement.TxID(), service, r.Grade, r.Score, r.Flags)
+	if r.Grade == "F" || r.Grade == "D" {
+		fmt.Println("not paying this service")
+	}
+}
+
+// fileReport tells Credits how a paid service performed. The report is
+// signed with this agent's key, so only the payer can report its payment.
+func fileReport(base, id, key, service, tx, result string) {
+	me, err := chain.ParseAccount(id, key)
+	check(err)
+	msg := score.ReportMessage(service, tx, result)
+	sig := me.Key.Sign([]byte(msg))
+	body, _ := json.Marshal(map[string]string{"service": service, "tx": tx, "result": result, "signature": hex.EncodeToString(sig)})
+	resp, err := http.Post(base+"/v1/report", "application/json", bytes.NewReader(body))
+	check(err)
+	defer resp.Body.Close()
+	out, _ := io.ReadAll(resp.Body)
+	fmt.Printf("%d %s\n", resp.StatusCode, out)
 }
 
 func check(err error) {

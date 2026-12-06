@@ -188,9 +188,18 @@ func (a *Auditor) checkOne(ctx context.Context, s engine.Summary) ([]string, str
 			credits = p.Account
 		}
 	}
+	// The account that funded the transaction can also be a payee, for
+	// example an outside agent that earns the referral share on its own
+	// purchase. Its net includes what it paid, so it gets the same check.
+	payer := ""
+	for acct, amt := range net {
+		if payer == "" || amt < net[payer] {
+			payer = acct
+		}
+	}
 	for acct, amt := range want {
 		got := net[acct]
-		if acct == credits {
+		if acct == credits || acct == payer {
 			if got > amt {
 				problems = append(problems, fmt.Sprintf("%s got %d, more than its cut %d", acct, got, amt))
 			}

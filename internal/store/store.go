@@ -193,3 +193,16 @@ func (s *Store) Ledger(recent int) Ledger {
 	}
 	return l
 }
+
+// Details returns the receipt of every purchase, oldest first.
+func (s *Store) Details() []json.RawMessage {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var out []json.RawMessage
+	for _, r := range s.recs {
+		if r.Kind == "purchase" && len(r.Detail) > 0 {
+			out = append(out, r.Detail)
+		}
+	}
+	return out
+}

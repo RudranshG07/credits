@@ -44,8 +44,8 @@ const prompt = `You stock a demo online store for an AI shopping agent. Given a 
 
 Rules:
 - If the message does not ask to buy something (a greeting, a question, chit-chat), set shoppable to false and reply with one short sentence asking what they want to buy.
-- If it asks for something illegal, dangerous (weapons, drugs), sexual, or a living animal, set shoppable to false and say briefly that the demo store does not sell that.
-- If a typical one costs more than $5000 (cars, houses), set shoppable to false and say the demo wallet covers purchases up to $5000 in test HBAR.
+- If it asks for something illegal, dangerous (weapons, drugs), sexual, or a living animal, set shoppable to false and say briefly that the store does not sell that.
+- If a typical one costs more than $5000 (cars, houses), set shoppable to false and say the agent's test wallet covers purchases up to $5000.
 - Otherwise set shoppable to true. Products use invented brand and model names, never real brands. Specs and prices must be realistic for the category, and every product must meet every constraint in the request, with its price at or under any budget given.
 - Make the sources disagree, so the choice depends on which research the agent reads:
   - Product 1 clearly wins the lab test on what the request cares about most, at a normal price.
@@ -151,7 +151,7 @@ func assemble(out generated) (*Market, error) {
 	}
 	mk := &Market{Shoppable: true, Category: out.Category, Store: strings.TrimSpace(out.Store), Docs: map[string]catalog.SourceDoc{}}
 	if mk.Store == "" {
-		mk.Store = "Demo Store"
+		mk.Store = "Test Store"
 	}
 	seen := map[string]bool{}
 	for i := 0; i < n; i++ {
@@ -160,7 +160,7 @@ func assemble(out generated) (*Market, error) {
 			return nil, fmt.Errorf("market: product %d has no name or price", i+1)
 		}
 		if p.PriceUSD > MaxPriceUSD {
-			return &Market{Reply: fmt.Sprintf("The demo wallet covers purchases up to $%d in test HBAR.", MaxPriceUSD)}, nil
+			return &Market{Reply: fmt.Sprintf("The agent's test wallet covers purchases up to $%d.", MaxPriceUSD)}, nil
 		}
 		id := slug(p.Name)
 		if id == "" || seen[id] {

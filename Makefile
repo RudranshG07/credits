@@ -21,5 +21,5 @@ dry:             ## UI with simulated chain, facilitator and model
 audit:           ## verify every HCS receipt against the ledger
 	go run ./cmd/audit
 
-public:          ## public URL for other teams' agents
-	ngrok http 8080
+public:          ## temporary public URL for other teams' agents (no account needed)
+	cloudflared tunnel --url http://localhost:8080

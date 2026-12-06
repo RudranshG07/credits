@@ -73,6 +73,10 @@ func main() {
 			add[k] = a.ID.String()
 		}
 	}
+	if need("VISITOR_SOURCE_ACCOUNT") {
+		a := mk("visitor-written source", 0, "Credits demo visitor source")
+		add["VISITOR_SOURCE_ACCOUNT"] = a.ID.String()
+	}
 	if need("HCS_TOPIC") {
 		t, err := c.CreateTopic("Credits: purchase attribution receipts")
 		check(err)
