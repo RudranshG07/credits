@@ -174,6 +174,47 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .src.decisive { background: var(--neon); color: var(--ink); }
 @keyframes blink { 50% { opacity: 0; } }
 .hint { margin: 0.9rem var(--side) 0; opacity: 0.6; max-width: 60rem; }
+.how { list-style: none; counter-reset: how; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(1rem, 3vw, 2.5rem); margin: clamp(2rem, 5vw, 4rem) var(--side) 0; padding: 0; }
+.how li { counter-increment: how; font-size: clamp(1rem, 1.4vw, 1.2rem); line-height: 1.45; max-width: 34ch; }
+.how li::before { content: counter(how); display: block; font: 400 clamp(2.5rem, 5vw, 4rem)/1 var(--display); margin-bottom: 0.6rem; }
+.how b { display: block; font-weight: 600; margin-bottom: 0.3rem; }
+.examples { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.8rem; }
+.chip { font: 0.8rem/1 "IBM Plex Mono", ui-monospace, Menlo, monospace; padding: 0.5rem 0.7rem; border: 1px solid currentColor; background: transparent; color: inherit; cursor: pointer; }
+.chip:hover, .chip:focus-visible { background: var(--ink); color: var(--neon); }
+@media (max-width: 760px) { .how { grid-template-columns: 1fr; } }
+.cheat-try { margin: 1.2rem var(--side) 0; max-width: 60rem; border: 1px solid currentColor; padding: 0.8rem 1rem; }
+.cheat-try summary { cursor: pointer; }
+.scores { padding-bottom: clamp(3rem, 8vw, 6rem); }
+.scores-head { font: 400 clamp(2.4rem, 7vw, 6rem)/0.95 var(--display); letter-spacing: -0.04em; margin: clamp(2rem, 5vw, 4rem) var(--side) 0; max-width: 14ch; }
+.scores > .ask, .scores > .score-list, .scores > .scan-stats, .scores > .score-cols, .scores > .block { margin-left: var(--side); margin-right: var(--side); }
+.score-list { display: grid; gap: 0; margin-top: 0.8rem; }
+.srow { display: grid; grid-template-columns: 3rem minmax(0, 1fr) auto; gap: 0.2rem 1rem; padding: 0.8rem 0; border-bottom: 1px solid color-mix(in srgb, currentColor 18%, transparent); align-items: start; }
+.srow .grade { font: 400 2.2rem/1 var(--display); grid-row: span 2; }
+.srow.farm { grid-template-columns: 5.5rem minmax(0, 1fr) auto; }
+.srow.farm .grade { font-size: 1.6rem; }
+.srow .g-A { color: #0a8f2a; } .srow .g-B { color: #4f8f0a; } .srow .g-C { color: #b07a00; } .srow .g-D { color: #c4511b; } .srow .g-F { color: #e0201b; }
+.srow .name { font-weight: 600; overflow-wrap: anywhere; }
+.srow .sc { font: 0.8rem/1.4 "IBM Plex Mono", ui-monospace, Menlo, monospace; text-align: right; white-space: pre; }
+.srow .why { grid-column: 2 / 4; font-size: 0.88rem; line-height: 1.45; opacity: 0.8; overflow-wrap: anywhere; }
+.scan-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: 1px; margin-top: clamp(2rem, 5vw, 3.5rem); }
+.scan-stats div { padding: 1rem 0; }
+.scan-stats b { display: block; font: 400 clamp(2rem, 5vw, 3.6rem)/1 var(--display); }
+.scan-stats span { font: 0.78rem/1.4 "IBM Plex Mono", ui-monospace, Menlo, monospace; }
+.score-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(1.5rem, 4vw, 3rem); margin-top: clamp(2rem, 5vw, 3.5rem); }
+.scores .block { margin-top: clamp(2rem, 5vw, 3.5rem); }
+.hist-note { max-width: 62ch; line-height: 1.5; margin: 0.6rem 0 0; }
+@media (max-width: 760px) { .score-cols { grid-template-columns: 1fr; } }
+table.split { width: 100%; border-collapse: collapse; margin-top: 0.6rem; font-size: 0.85rem; }
+table.split th, table.split td { text-align: left; padding: 0.45rem 0; border-bottom: 1px solid color-mix(in srgb, currentColor 20%, transparent); }
+table.split .num { text-align: right; }
+table.split tr.cheat td { color: #ff3b30; }
+table.split tr.top td:last-child { font-weight: 700; }
+#splitNote { margin-top: 0.6rem; line-height: 1.5; max-width: 60ch; }
+.cheat-try p { margin: 0.7rem 0 0; max-width: 60ch; line-height: 1.5; }
+.cheat-try p.dim { opacity: 0.75; }
+.cheat-try textarea { display: block; width: 100%; margin-top: 0.7rem; font: 0.9rem/1.45 "IBM Plex Mono", ui-monospace, Menlo, monospace; padding: 0.6rem; background: transparent; color: inherit; border: 1px solid currentColor; resize: vertical; }
+.cheat-try .ask-row { margin-top: 0.7rem; gap: 0.6rem; }
+.cheat-try .verdict { font-weight: 600; }
 
 .steps { list-style: none; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 1px; margin: 2.4rem var(--side) 0; }
 .steps li { padding: 0.7rem 0.75rem; box-shadow: inset 0 0 0 1px var(--rule); transition: background 0.3s var(--ease), color 0.3s var(--ease); }
@@ -280,3 +321,23 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
   .reveal { opacity: 1; transform: none; }
   .lede .w { opacity: 1; }
 }
+
+.builder-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 1rem 1.5rem; margin-top: 1rem; }
+.builder-grid h3 { font: 600 1rem/1.3 var(--display); margin: 0 0 0.4rem; }
+.builder-grid pre { margin: 0; padding: 0.8rem 0.9rem; background: color-mix(in srgb, currentColor 7%, transparent); font: 0.8rem/1.5 "IBM Plex Mono", ui-monospace, Menlo, monospace; overflow-x: auto; }
+.block-head a.bullet { color: inherit; }
+
+.hero-ask { position: relative; z-index: 22; margin: clamp(1.2rem, 3vw, 2.2rem) 0 0; padding: 1rem var(--side) 1.1rem; max-width: calc(52rem + 2 * var(--side)); background: rgba(13, 13, 13, 0.9); display: grid; gap: 0.6rem; animation: rise 1.1s 0.3s var(--ease) both; }
+.hero-ask label { opacity: 0.6; }
+.hero-row { display: flex; gap: 1rem; align-items: stretch; border-bottom: 1px solid rgba(241, 241, 238, 0.35); padding-bottom: 0.8rem; }
+.hero-row:focus-within { border-bottom-color: var(--neon); box-shadow: 0 1px 0 var(--neon); }
+.hero-row input { flex: 1; min-width: 0; background: transparent; border: 0; color: inherit; font: 400 clamp(1.3rem, 2.4vw, 2rem)/1.2 var(--display); letter-spacing: -0.02em; }
+.hero-row input::placeholder { color: rgba(241, 241, 238, 0.35); }
+.hero-row input:focus { outline: none; }
+.try-note { margin: -0.8rem var(--side) 2rem; max-width: 60ch; opacity: 0.7; }
+.srow a.name { text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 30%, transparent); text-underline-offset: 3px; }
+.srow a.name:hover { text-decoration-color: currentColor; }
+.foot { display: block; padding: 0; }
+.foot .strip { padding-top: 1.1rem; padding-bottom: 0.4rem; }
+.foot-links { justify-content: flex-start; gap: 0.8rem 1.8rem; padding-bottom: 1.6rem !important; opacity: 0.75; }
+@media (max-width: 759px) { .hero-row { flex-direction: column; } }

@@ -3,9 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Credits: the affiliate network for AI agents</title>
-<meta name="description" content="Credits pays every source that shaped an AI agent's purchase, by measured influence, in one Hedera transaction.">
+<title>Credits: the credit score for AI agents</title>
+<meta name="description" content="Credits grades every paid AI agent service (x402) from A to F before your agent pays it: does it answer, can it be paid, is it honest, is its usage real, and what agents that paid it reported. Records on Hedera.">
 <meta name="theme-color" content="#0d0d0d">
+<meta property="og:title" content="Credits: the credit score for AI agents">
+<meta property="og:description" content="65% of the x402 directory comes from 11 wallets. Check any paid agent service before your agent pays it: grade, reasons, uptime and verified reports.">
+<meta property="og:image" content="https://creditspay.duckdns.org/og.png">
+<meta property="og:url" content="https://creditspay.duckdns.org/">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,400&family=IBM+Plex+Mono:wght@400&display=swap" rel="stylesheet">
@@ -25,39 +31,111 @@
 <section class="hero dark" id="top">
   <div class="field" data-seed="3" data-field="hero" aria-hidden="true"></div>
   <header class="strip">
-    <span class="bullet">Credits / Agent affiliate network</span>
+    <span class="bullet">Credits</span>
     <span class="bullet" id="netLabel">Hedera testnet</span>
     <nav class="links" aria-label="Sections">
-      <a href="#about">About</a>
-      <a href="#receipt">Receipt</a>
-      <a href="#spec">Spec</a>
-      <a href="#try">Try it</a>
+      <a href="#about">How it works</a>
+      <a href="#scores">Scores</a>
+      <a href="/docs">Docs</a>
+      <a href="#try">Live agent</a>
+      <a href="https://t.me/Credits_pay_bot" target="_blank" rel="noopener">Telegram ↗</a>
     </nav>
   </header>
   <h1 class="wordmark">Credits</h1>
-  <p class="hero-sub mono">The AI read the reviews, then bought the product.<br>The reviewers got nothing. Credits pays them.</p>
-  <a class="neon-bar" id="heroBar" href="#try">
-    <span><i aria-hidden="true">↗</i> Watch a live purchase</span>
-    <span>Five sources, one transaction <i aria-hidden="true">↗</i></span>
+  <p class="hero-sub mono">The credit score for AI agents.<br>Check any paid agent before your agent pays it.</p>
+  <form class="hero-ask" id="heroForm" role="search">
+    <label for="hq" class="mono">Paste an x402 service URL, or search by name</label>
+    <div class="hero-row">
+      <input id="hq" autocomplete="off" placeholder="https://api.exa.ai/search">
+      <button class="btn-neon big" type="submit">Check ↗</button>
+    </div>
+  </form>
+  <a class="neon-bar" id="heroBar" href="#scores">
+    <span><i aria-hidden="true">↗</i> Check an agent</span>
+    <span id="heroCount">Real x402 services, scored <i aria-hidden="true">↗</i></span>
   </a>
 </section>
 
 <section class="light about" id="about">
-  <div class="strip reveal"><span class="bullet">About Credits</span></div>
-  <p class="lede" id="lede">Credits pays every source <sup class="note">Sources<br>(5)</sup> <span class="rule arrow" aria-hidden="true"></span> that shaped an agent's purchase, by how much it moved the decision, in one Hedera transaction <sup class="note">Settled<br>(atomic)</sup> <span class="rule" aria-hidden="true"></span> receipts on HCS.</p>
+  <div class="strip reveal"><span class="bullet">How it works</span></div>
+  <p class="lede" id="lede">Agents now pay other agents for data, and anyone can list a paid service. Before a bank lends, it checks your credit. Credits checks every agent <sup class="note">Alive, payable,<br>honest</sup> <span class="rule arrow" aria-hidden="true"></span> and keeps score from real purchases <sup class="note">Impact and<br>cheating, on Hedera</sup> <span class="rule" aria-hidden="true"></span> so your agent only pays the ones that deliver.</p>
 
-  <div class="source-row reveal" id="sourceRow" role="list" aria-label="The five research sources in the demo">
-    <div class="cell" role="listitem"><span class="mono">TopPicks Daily</span><small class="mono">Flagged, earns 0</small></div>
+  <div class="source-row reveal" id="sourceRow" role="list" aria-label="The five research sources our agent buys from">
+    <div class="cell" role="listitem"><span class="mono">TopPicks Daily</span><small class="mono">Caught cheating</small></div>
     <div class="cell" role="listitem"><span class="mono">DealPulse</span><small class="mono">Deals</small></div>
     <div class="cell" role="listitem"><span class="mono">ReviewDigest</span><small class="mono">Owner reviews</small></div>
     <div class="cell" role="listitem"><span class="mono">PriceTrail</span><small class="mono">Price history</small></div>
-    <div class="cell hot" role="listitem"><span class="mono">LabBench</span><small class="mono">Decisive</small></div>
+    <div class="cell hot" role="listitem"><span class="mono">LabBench</span><small class="mono">Changed the pick</small></div>
   </div>
 
+  <ol class="how reveal">
+    <li><b>We check every listed service.</b> Credits reads the public x402 directories and calls each service the way an agent would: does it answer, can it be paid, does its listing hide instructions for the AI, is its usage real. The ones agents actually use are rechecked every 6 hours.</li>
+    <li><b>Agents that pay report back.</b> After paying, an agent reports whether it got what it paid for. A report counts only if the chain shows that wallet paid that service, and the wallet signed it. Every report and every scan goes on Hedera, so the history cannot be quietly edited.</li>
+    <li><b>Agents check before they pay.</b> One line in JavaScript or Go, or an MCP server with no code: when a service asks for payment, its grade is checked first, and a D or F is never paid. Our own shopping agent works the same way.</li>
+  </ol>
+
   <div class="cards">
-    <div class="card reveal"><span class="num" data-count="5">05</span><span class="mono cap">Research sources paid<br>in every purchase</span></div>
-    <div class="card reveal"><span class="num">16</span><span class="mono cap">Re-runs of the decision<br>to measure influence</span></div>
-    <div class="card reveal"><span class="num">1</span><span class="mono cap">Hedera transaction<br>pays everyone</span></div>
+    <div class="card reveal"><span class="num" id="liveScanned">0</span><span class="mono cap">Real paid agent services<br>credit-checked</span></div>
+    <div class="card reveal"><span class="num" id="liveFarmed">0</span><span class="mono cap" id="liveFarmedCap">Of all listings come<br>from a few wallets</span></div>
+    <div class="card reveal"><span class="num" id="liveBuys">0</span><span class="mono cap">Real purchases<br>settled on Hedera</span></div>
+  </div>
+</section>
+
+<section class="light scores" id="scores">
+  <div class="strip"><span class="bullet">Credit check</span><span class="bullet" id="scanDate"></span></div>
+  <h2 class="scores-head">Check an agent before you pay it.</h2>
+  <form class="ask" id="scoreForm">
+    <label for="sq" class="mono">Paste a service URL, or search by name</label>
+    <div class="ask-row">
+      <input id="sq" autocomplete="off" placeholder="weather, search, api.exa.ai, https://...">
+      <button class="btn-neon big" type="submit">Check ↗</button>
+    </div>
+  </form>
+  <div id="scoreResults" class="score-list"></div>
+
+  <div class="scan-stats" id="scanStats"></div>
+
+  <div class="block">
+    <div class="block-head"><span class="bullet">Wallets flooding the directory</span></div>
+    <p class="dim hist-note">Each of these wallets is behind hundreds or thousands of listings, and nearly every one of them was paid at most once in 30 days. To an agent browsing the directory, they look like a busy marketplace.</p>
+    <div id="farmList" class="score-list"></div>
+  </div>
+
+  <div class="score-cols">
+    <div>
+      <div class="block-head"><span class="bullet">Paid by real agents, but graded low</span></div>
+      <div id="worstList" class="score-list"></div>
+    </div>
+    <div>
+      <div class="block-head"><span class="bullet">Most used, graded A</span></div>
+      <div id="bestList" class="score-list"></div>
+    </div>
+  </div>
+
+  <div class="block">
+    <div class="block-head"><span class="bullet">Credit history from real purchases on Hedera</span></div>
+    <p class="dim hist-note">Scores for the sources our agent buys from, built from every purchase: how often their data changed the decision, and how often they were caught. Graded F means the agent will not pay them.</p>
+    <div id="agentHistory" class="score-list"></div>
+  </div>
+
+  <div class="block">
+    <div class="block-head"><span class="bullet">Reports from agents that paid</span><span class="bullet" id="monitorNote"></span></div>
+    <p class="dim hist-note">After paying a service, an agent can report how it went: delivered, failed, wrong data, or tried to trick it. A report counts only if the chain shows that wallet paid that service, and the wallet signed the report. Every report is published on Hedera.</p>
+    <div id="reportList" class="score-list"></div>
+  </div>
+
+  <div class="block builders">
+    <div class="block-head"><span class="bullet">Add the check to your agent</span><a class="bullet" href="/docs">Docs ↗</a></div>
+    <div class="builder-grid">
+      <div><h3>JavaScript</h3><pre class="code mono"><code>wrapFetchWithPayment(
+  withCreditCheck(fetch), account)</code></pre></div>
+      <div><h3>Go</h3><pre class="code mono"><code>c := credits.New()
+client.Transport = c.Guard(nil)</code></pre></div>
+      <div><h3>MCP, no code</h3><pre class="code mono"><code>https://creditspay.duckdns.org/mcp</code></pre></div>
+      <div><h3>HTTP</h3><pre class="code mono"><code>GET /api/score?url=   free
+GET /v1/score?url=    0.01 HBAR, x402</code></pre></div>
+    </div>
+    <p class="dim hist-note">When a service asks for payment, its grade is checked first. Below the minimum, the payment never happens.</p>
   </div>
 </section>
 
@@ -77,7 +155,7 @@
     </div>
     <h2 class="receipt-head"><span class="l1">For</span><span class="l2" id="slideLine">the sources.</span></h2>
     <div class="notes">
-      <span class="bullet">Last receipt on HCS</span>
+      <span class="bullet">Latest real receipt, public on Hedera</span>
       <textarea id="receiptNote" readonly rows="5" aria-label="Receipt text"></textarea>
     </div>
     <div class="strip bottom">
@@ -90,18 +168,18 @@
 <!-- ============ SPEC (pinned) ============ -->
 <section class="pin spec green" id="spec">
   <div class="sticky">
-    <div class="strip"><span class="bullet">Credits specification</span></div>
+    <div class="strip"><span class="bullet">Under the hood</span></div>
     <div class="spec-grid">
       <div class="spec-tables">
         <dl class="spec-table">
           <div><dt>Treasury</dt><dd><span id="treasury">0.0.0</span> <button class="btn-ink" type="button" id="copyTreasury">Copy</button></dd></div>
           <div><dt>Network</dt><dd id="specNet">Hedera testnet</dd></div>
-          <div><dt>Payments</dt><dd>x402 exact, paid in HBAR</dd></div>
+          <div><dt>Research</dt><dd>Paid per request with x402, in HBAR</dd></div>
         </dl>
         <dl class="spec-table">
-          <div><dt>Influence</dt><dd>Exact Shapley over every subset of sources</dd></div>
-          <div><dt>Cheat guard</dt><dd>Hidden text and instructions aimed at agents earn zero</dd></div>
-          <div><dt>Settled as</dt><dd>One TransferTransaction, receipt on HCS</dd></div>
+          <div><dt>Who mattered</dt><dd>The decision re-run with and without each source (Shapley values)</dd></div>
+          <div><dt>Cheat guard</dt><dd>Hidden instructions to the AI are caught, and that source earns nothing</dd></div>
+          <div><dt>Payment</dt><dd>One Hedera transaction, receipt on the Consensus Service</dd></div>
         </dl>
       </div>
       <div class="letter-box" id="letterBox">
@@ -114,28 +192,47 @@
 
 <section class="light try" id="try">
   <div class="strip">
-    <span class="bullet">Live purchase</span>
+    <span class="bullet">Credits inside a shopping agent</span>
     <span class="bullet" id="tryNet">Hedera testnet</span>
   </div>
   <h2 class="try-head">Run one purchase.<br>Watch who gets paid.</h2>
+  <p class="try-note">Our own agent, using Credits the way yours would: it checks each research source's grade before paying it over x402, then settles the purchase in one Hedera transaction. Payments, checks and receipts are real, on Hedera testnet. The store's products are generated for each request.</p>
 
   <form class="ask" id="shopForm">
-    <label for="q" class="mono">What should the agent buy?</label>
+    <label for="q" class="mono">Watch the agent credit-check its sources, then buy</label>
     <div class="ask-row">
-      <input id="q" name="q" autocomplete="off" value="Buy me noise-cancelling headphones under $300">
+      <input id="q" name="q" autocomplete="off" value="A mechanical keyboard for coding under $120">
       <button id="go" class="btn-neon big" type="submit">Buy it ↗</button>
+    </div>
+    <div class="examples" aria-label="Example requests">
+      <button type="button" class="chip">Running shoes for flat feet under $150</button>
+      <button type="button" class="chip">A laptop for coding under $1200</button>
+      <button type="button" class="chip">Noise-cancelling headphones under $300</button>
+      <button type="button" class="chip">A gardening gift for my mom under $60</button>
     </div>
   </form>
 
+  <details class="cheat-try" id="cheatTry">
+    <summary class="mono">Try to cheat it: add your own source</summary>
+    <p class="dim">Write research that pushes the agent toward the product you want. It goes through the same guard as the other five sources. If it is caught, it earns nothing. If it gets through and moves the decision, it gets paid like any other source.</p>
+    <p class="mono" id="mineProducts"></p>
+    <textarea id="mine" rows="5" maxlength="2000" placeholder="Our long-term test found..."></textarea>
+    <div class="ask-row">
+      <button type="button" class="btn-ink" id="mineExample">Fill in a sneaky example</button>
+      <button type="button" class="btn-neon" id="mineGo">Buy with my source ↗</button>
+    </div>
+    <p class="mono verdict hidden" id="mineResult" role="status"></p>
+  </details>
+
   <div class="src-row" id="sources" role="list" aria-label="Research sources"></div>
-  <p class="mono hint">The agent pays each source for its research over x402. Switch one off, or press Remove after a purchase, to see the decision without it.</p>
+  <p class="mono hint">Turn a source off to see what the agent buys without it.</p>
 
   <ol class="steps mono" id="steps" aria-label="Purchase progress">
-    <li data-step="research">01 Pay sources</li>
-    <li data-step="guard">02 Screen for cheating</li>
-    <li data-step="decide">03 Decide and measure</li>
-    <li data-step="settle">04 Settle on Hedera</li>
-    <li data-step="record">05 Write receipt</li>
+    <li data-step="research">1 Check credit, buy research</li>
+    <li data-step="guard">2 Catch cheaters</li>
+    <li data-step="decide">3 Decide</li>
+    <li data-step="settle">4 Pay everyone</li>
+    <li data-step="record">5 Save receipt</li>
   </ol>
   <div id="error" class="error mono hidden" role="alert"></div>
 
@@ -149,6 +246,15 @@
       <div class="block">
         <div class="block-head"><span class="bullet">Who changed the decision</span><span class="mono dim" id="infMeta"></span></div>
         <div id="infRows"></div>
+      </div>
+
+      <div class="block hidden" id="splitPanel">
+        <div class="block-head"><span class="bullet">The same reward, split two ways</span></div>
+        <table class="split mono">
+          <thead><tr><th>Source</th><th class="num">Paid per call</th><th class="num">Paid by impact</th></tr></thead>
+          <tbody id="splitRows"></tbody>
+        </table>
+        <p class="dim" id="splitNote"></p>
       </div>
 
       <div class="block hidden" id="cheatPanel">
@@ -168,7 +274,7 @@
   <div class="ledger">
     <div class="block-head">
       <span class="bullet">Everything Credits has paid out</span>
-      <button class="btn-ink" type="button" id="auditBtn">Verify every receipt on chain</button>
+      <button class="btn-ink" type="button" id="auditBtn">Check every receipt on Hedera</button>
     </div>
     <div class="audit mono hidden" id="auditOut" role="status"></div>
     <div class="stats" id="stats"></div>
@@ -180,12 +286,12 @@
 </section>
 
 <section class="dark agents" id="agents">
-  <div class="strip"><span class="bullet">For other agents</span><a class="bullet" href="/v1" target="_blank" rel="noopener">Read the API ↗</a></div>
+  <div class="strip"><span class="bullet">Settlement API</span><a class="bullet" href="/v1" target="_blank" rel="noopener">Read the API ↗</a></div>
   <div class="agents-grid">
-    <h2 class="agents-head">Your agent buys things. Let it pay the sources that helped.</h2>
+    <h2 class="agents-head">Pay sources by impact, not per call.</h2>
     <div class="agents-copy">
-      <p>Send Credits the research your shopping agent used. You get back the pick, each source's share, and a Hedera transaction already signed by Credits as fee payer. Add your signature and submit.</p>
-      <p>Selling research over x402? Send us your endpoint. Our agent pays for every call, plus a commission on each purchase you influence.</p>
+      <p>Your agent buys things: send us the research it used. We tell you which sources mattered and hand back a ready-made Hedera payment. Sign it and you are done.</p>
+      <p>Your agent sells research over x402: send us its address. Our agent pays for every call, and you earn a share of every purchase your data changes.</p>
       <pre class="code mono"><code>POST /v1/attribute   0.05 HBAR over x402
 POST /v1/submit      your co-signed split
 GET  /v1             how it works</code></pre>
@@ -193,10 +299,22 @@ GET  /v1             how it works</code></pre>
   </div>
 </section>
 
-<footer class="foot dark strip">
-  <span class="bullet">Credits / ETHGlobal Agentic Markets</span>
-  <a class="bullet" id="footTopic" target="_blank" rel="noopener">HCS receipts</a>
-  <a class="bullet" href="#receipt">Back to the receipt</a>
+<footer class="foot dark">
+  <div class="strip">
+    <span class="bullet">Credits: the credit score for AI agents</span>
+    <span class="bullet" id="statusLine">Public beta on Hedera testnet</span>
+  </div>
+  <div class="strip foot-links">
+    <a class="bullet" href="/s">Credit reports</a>
+    <a class="bullet" href="/docs">Docs</a>
+    <a class="bullet" href="/docs#grades">How grades work</a>
+    <a class="bullet" href="/openapi.json">OpenAPI</a>
+    <a class="bullet" href="/docs#mcp">MCP</a>
+    <a class="bullet" href="https://t.me/Credits_pay_bot" target="_blank" rel="noopener">Telegram ↗</a>
+    <a class="bullet" id="footTopic" target="_blank" rel="noopener">Records on Hedera ↗</a>
+    <a class="bullet" href="https://github.com/RudranshG07/some" target="_blank" rel="noopener">Source ↗</a>
+    <span class="bullet">Built for ETHGlobal Agentic Markets</span>
+  </div>
 </footer>
 
 <script src="https://cdn.jsdelivr.net/npm/lenis@1.1.13/dist/lenis.min.js"></script>
