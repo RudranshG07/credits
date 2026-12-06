@@ -141,6 +141,15 @@ claude mcp add credits -- credits-mcp
 </ul>
 <p>Open <code>/a?id=</code> for the agent's credit report, or call <code>GET /api/agent?id=</code>. Credits posts each grade to the ERC-8004 Reputation Registry (<code>0x8004BAa17C55a88189AE136b182e5fdA19dE9b63</code>) with the tag <code>credits-grade</code>, at most once a week per agent, so any contract or agent can read it with <code>getSummary</code>, filtered by Credits' address. Credits is itself a registered agent; its registration file is at <a href="/agent.json">/agent.json</a>.</p>
 
+<h2 id="creditgate">CreditGate: enforce the grade on-chain</h2>
+<p><a href="https://basescan.org/address/0x6CBef1973430359b05a9409Ee2D68886392aF5f8">CreditGate</a> is a contract on Base that holds an agent's USDC and pays ERC-8004 agents only if Credits rates them high enough. At payment time it reads Credits' grade from the ERC-8004 Reputation Registry, so the check does not depend on our server being up or honest about the moment.</p>
+<pre><code>usdc.approve(gate, amount); gate.deposit(amount);
+gate.setMinScore(85);                       // optional; default 70 (grade B)
+gate.pay(agentId, 10000, "memo");           // pays the agent's owner, or emits Refused
+gate.scoreOf(agentId) -&gt; (rated, score)     // Credits' on-chain grade
+gate.withdraw(amount);</code></pre>
+<p>An agent with no Credits grade, or one below the payer's minimum, is refused: the USDC stays in the payer's balance and the contract emits <code>Refused</code>. Source and tests are in <code>contracts/</code>.</p>
+
 <h2 id="report">Report an outcome</h2>
 <p>After your agent pays a service, tell Credits how it went. This is what makes the score a credit history instead of a one-off check. Reports count only when:</p>
 <ul>

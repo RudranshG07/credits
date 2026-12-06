@@ -222,6 +222,10 @@ function renderAgent(a) {
     el("div", {}, el("a", { href: "/s?url=" + encodeURIComponent(e.url), text: e.url }), el("div", { class: "meta", text: e.name + (e.error ? `: ${e.error}` : e.report ? `: ${(e.report.flags || []).filter((f) => !f.startsWith("price not checked")).slice(0, 2).join("; ") || "no problems"}` : "") })),
     el("span", { class: "side", text: e.report?.probe?.status ? `HTTP ${e.report.probe.status}` : "" })))) : el("p", { class: "muted", text: "This agent lists no web endpoint we could check." });
   const oc = a.onchain;
+  const gate = el("p", {}, a.score >= 70 && oc
+    ? `CreditGate, Credits' contract on Base, will pay this agent: its on-chain grade is ${oc.score}, at or above the default minimum of 70. `
+    : `CreditGate, Credits' contract on Base, refuses to pay this agent${oc ? "" : " until its grade is on-chain"}: agents that hold their USDC in it only pay agents Credits grades 70 or better. `,
+    el("a", { href: "https://basescan.org/address/0x6CBef1973430359b05a9409Ee2D68886392aF5f8", target: "_blank", rel: "noopener", text: "View the contract" }), ".");
   const onchain = oc
     ? el("p", {}, `Credits posted this agent's grade (${oc.grade} ${oc.score}) to the ERC-8004 Reputation Registry on ${when(oc.time)}: `, el("a", { href: `https://basescan.org/tx/${oc.tx}`, target: "_blank", rel: "noopener", text: "view on Basescan" }), ".")
     : el("p", { class: "muted", text: "Credits posts each agent's grade to the ERC-8004 Reputation Registry on Base, at most once a week per agent. This one is queued; refresh in a minute." });
@@ -234,7 +238,7 @@ function renderAgent(a) {
         el("dt", { text: "File" }), el("dd", { class: "mono", text: (a.uri || "none").slice(0, 90) + ((a.uri || "").length > 90 ? "..." : "") }),
         el("dt", { text: "Active" }), el("dd", { text: reg.active ? "Yes" : "No" }))))),
     ...section("Endpoints", "Each one checked live", epList),
-    ...section("On-chain reputation", "ERC-8004 Reputation Registry", onchain,
+    ...section("On-chain reputation", "ERC-8004 Reputation Registry", onchain, gate,
       el("p", { class: "muted", text: "Any agent or contract can read it with getSummary on 0x8004BAa17C55a88189AE136b182e5fdA19dE9b63, filtering by Credits' address and the tag credits-grade." })));
 }
 

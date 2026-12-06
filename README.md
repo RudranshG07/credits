@@ -32,6 +32,12 @@ To an agent browsing the directory, it looks like a busy marketplace. Most of it
 
 The scan's SHA-256 is on HCS (message #41), so the numbers above can be checked against the published file.
 
+### CreditGate: the grade, enforced on-chain
+
+[`CreditGate`](https://basescan.org/address/0x6CBef1973430359b05a9409Ee2D68886392aF5f8) (`contracts/src/CreditGate.sol`, deployed on Base) is a spending account for agents. An agent deposits USDC and calls `pay(agentId, amount, memo)`. The contract reads Credits' grade for that agent from the ERC-8004 Reputation Registry at that moment and pays the agent's owner only if the grade is at or above the payer's minimum (default 70, grade B). Unrated or low-rated agents are refused, the USDC stays put, and a `Refused` event is emitted. Nothing here trusts the Credits server: the grade is whatever Credits last posted on-chain. Tests: `cd contracts && forge test`, plus a Base fork test that reads real grades.
+
+Live on Base: an agent deposited 0.03 USDC, then tried to pay two agents $0.01 each. Agent 35699, graded B 80, was [paid](https://basescan.org/tx/0x11ed787c57e49cc409c9bfb7d82f3e5e78bc4d13af9647b1f4b2a4eef8850454). Agent 1, graded D 40 (its site has a broken TLS certificate), was [refused](https://basescan.org/tx/0xa07dd8a25f4e9ba0a4383b941d48e9c341cd21078d2f33c2c6c07fed578b5135), and the USDC stayed in the gate.
+
 ### ERC-8004 agents on Base
 
 ERC-8004 gives agents an on-chain identity: 1,234,347 are registered in the Identity Registry on Base. We picked 1,000 at random (seed 20261206), read each registration file and called every endpoint it lists.
@@ -268,6 +274,7 @@ cmd/example-agent  an outside agent settling through the API
 internal/x402       x402 v2 client + paywall: Hedera exact, and EIP-3009 USDC on Base
 internal/evm        minimal Base client: ABI, EIP-1559 signing, RPC with fallback
 internal/erc8004    ERC-8004 Identity and Reputation registries, agent grading
+contracts/          CreditGate (Solidity, Foundry): pays agents only above a Credits grade
 internal/chain      Hedera: accounts, split transactions, HCS
 internal/influence  Shapley and leave-one-out attribution
 internal/guard      cheat detection
