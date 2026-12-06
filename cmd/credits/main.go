@@ -148,6 +148,11 @@ func main() {
 		})
 	}
 
+	// Credits buys its own gas on Uniswap when its Base wallet runs low.
+	if !s.chain.Dry {
+		go s.chainID.refuelLoop()
+	}
+
 	// The books (revenue and costs) go on HCS once a day.
 	if hours := config.Int("BOOKS_HOURS", 24); hours > 0 && !s.chain.Dry {
 		go s.books.run(time.Duration(hours) * time.Hour)

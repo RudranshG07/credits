@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"math/big"
@@ -17,6 +18,7 @@ import (
 	"github.com/RudranshG07/some/internal/config"
 	"github.com/RudranshG07/some/internal/erc8004"
 	"github.com/RudranshG07/some/internal/evm"
+	"github.com/RudranshG07/some/internal/uniswap"
 )
 
 // onchain keeps Credits' ERC-8004 identity and the grades it has posted
@@ -258,4 +260,63 @@ func (rs *registryScan) get() (json.RawMessage, []json.RawMessage, json.RawMessa
 		proof = nil
 	}
 	return rs.summary, rs.samples, proof
+}
+
+// refuelEntry is one Uniswap swap Credits made to buy its own gas.
+type refuelEntry struct {
+	Time      time.Time `json:"time"`
+	SpentUSDC string    `json:"spentUsdc"`
+	GotWei    string    `json:"gotWei"`
+	Txs       []string  `json:"txs"`
+}
+
+// refuelLoop keeps Credits' Base wallet able to pay gas: once an hour, if
+// ETH is low, it swaps USDC it holds for ETH on Uniswap v3.
+func (o *onchain) refuelLoop() {
+	if o == nil || o.path == "" {
+		return
+	}
+	logPath := config.Get("REFUEL_LOG", "data/refuel.jsonl")
+	r := uniswap.Refuel{
+		MinWei:      big.NewInt(int64(config.Int("BASE_REFUEL_BELOW_WEI", 100_000_000_000_000))), // 0.0001 ETH
+		MaxUSDC:     big.NewInt(int64(config.Int("BASE_REFUEL_USDC", 200_000))),                  // $0.20
+		SlippageBps: 100,
+	}
+	for {
+		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+		res, err := r.Run(ctx, o.c.W)
+		cancel()
+		switch {
+		case errors.Is(err, uniswap.ErrNotNeeded):
+		case err != nil:
+			slog.Warn("refuel failed", "err", err)
+		default:
+			e := refuelEntry{Time: time.Now().UTC(), SpentUSDC: res.SpentUSDC.String(), GotWei: res.GotWei.String(), Txs: res.Txs}
+			if f, err := os.OpenFile(logPath, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644); err == nil {
+				b, _ := json.Marshal(e)
+				f.Write(append(b, '\n'))
+				f.Close()
+			}
+			slog.Info("refueled on Uniswap", "usdc", e.SpentUSDC, "wei", e.GotWei)
+		}
+		time.Sleep(time.Hour)
+	}
+}
+
+// refuels reads the refuel log.
+func refuels() []refuelEntry {
+	var out []refuelEntry
+	f, err := os.Open(config.Get("REFUEL_LOG", "data/refuel.jsonl"))
+	if err != nil {
+		return nil
+	}
+	defer f.Close()
+	sc := bufio.NewScanner(f)
+	for sc.Scan() {
+		var e refuelEntry
+		if json.Unmarshal(sc.Bytes(), &e) == nil {
+			out = append(out, e)
+		}
+	}
+	return out
 }

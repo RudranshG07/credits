@@ -45,8 +45,16 @@ type Books struct {
 		HBARTinybar int64   `json:"hbarTinybar"` // HBAR revenue minus HBAR costs
 		USD         float64 `json:"usd"`         // USDC revenue minus AI spend and Base gas
 	} `json:"net"`
-	ETHUSD    float64 `json:"ethUsd,omitempty"`
-	Mirror    string  `json:"mirror"`
+	// Gas Credits bought itself: USDC swapped for ETH on Uniswap v3.
+	Uniswap struct {
+		Refuels   int      `json:"refuels"`
+		SpentUSDC int64    `json:"spentUsdc"`
+		GotWei    string   `json:"gotWei"`
+		LastTxs   []string `json:"lastTxs,omitempty"`
+	} `json:"uniswap"`
+	ETHUSD float64 `json:"ethUsd,omitempty"`
+
+	Mirror    string `json:"mirror"`
 	Published *struct {
 		Seq  uint64    `json:"seq"`
 		Time time.Time `json:"time"`
@@ -198,6 +206,17 @@ func (b *bookkeeper) compute(ctx context.Context) Books {
 	}
 	bk.Costs.BaseGasWei = gas.String()
 	bk.Costs.AIUSD = b.aiUSD()
+	got := new(big.Int)
+	for _, e := range refuels() {
+		bk.Uniswap.Refuels++
+		v, _ := strconv.ParseInt(e.SpentUSDC, 10, 64)
+		bk.Uniswap.SpentUSDC += v
+		if w, ok := new(big.Int).SetString(e.GotWei, 10); ok {
+			got.Add(got, w)
+		}
+		bk.Uniswap.LastTxs = e.Txs
+	}
+	bk.Uniswap.GotWei = got.String()
 	bk.Net.HBARTinybar = bk.Revenue.HBARTinybar - bk.Costs.HederaFeesTinybar - bk.Costs.ResearchTinybar
 	gasETH, _ := new(big.Float).Quo(new(big.Float).SetInt(gas), big.NewFloat(1e18)).Float64()
 	if gasETH > 0 {
