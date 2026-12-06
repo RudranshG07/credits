@@ -1,0 +1,12 @@
+{
+  "name": "credits-x402",
+  "version": "0.1.0",
+  "description": "Credit-check a paid x402 AI agent service before your agent pays it",
+  "type": "module",
+  "main": "credits.mjs",
+  "types": "credits.d.ts",
+  "exports": { ".": { "types": "./credits.d.ts", "default": "./credits.mjs" } },
+  "files": ["credits.mjs", "credits.d.ts", "README.md"],
+  "keywords": ["x402", "ai-agents", "credit-score", "hedera", "payments"],
+  "license": "MIT"
+}
