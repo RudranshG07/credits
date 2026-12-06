@@ -4,6 +4,7 @@
 //	go run ./cmd/erc8004 show 42
 //	go run ./cmd/erc8004 register https://creditspay.duckdns.org/agent.json
 //	go run ./cmd/erc8004 set-uri <id> <uri>
+//	go run ./cmd/erc8004 scan 1000 [seed] [--publish]
 //
 // Writes use BASE_AGENT_KEY from .env; reads need no key.
 package main
@@ -14,6 +15,7 @@ import (
 	"fmt"
 	"math/big"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 
@@ -27,7 +29,7 @@ var rpcs = []string{"https://base-rpc.publicnode.com", "https://mainnet.base.org
 func main() {
 	config.LoadDotenv(".env", ".env.local")
 	if len(os.Args) < 3 {
-		fmt.Fprintln(os.Stderr, "usage: erc8004 show <id> | register <uri> | set-uri <id> <uri>")
+		fmt.Fprintln(os.Stderr, "usage: erc8004 show <id> | register <uri> | set-uri <id> <uri> | scan <n> [seed]")
 		os.Exit(2)
 	}
 	key := config.Get("BASE_AGENT_KEY", "")
@@ -39,6 +41,22 @@ func main() {
 		fail(err)
 	}
 	c := erc8004.New(w)
+	if os.Args[1] == "scan" {
+		n, _ := strconv.Atoi(os.Args[2])
+		seed := int64(20261206)
+		publish := false
+		for _, x := range os.Args[3:] {
+			if x == "--publish" {
+				publish = true
+			} else if v, err := strconv.ParseInt(x, 10, 64); err == nil {
+				seed = v
+			}
+		}
+		if err := scan(c, n, seed, publish); err != nil {
+			fail(err)
+		}
+		return
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 	defer cancel()
 	switch os.Args[1] {

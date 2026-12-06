@@ -54,7 +54,9 @@ type server struct {
 	limits    *limiter
 	scores    *score.Store
 	disputes  *score.DisputeLog
-	chainID   *onchain // ERC-8004 on Base
+	chainID   *onchain      // ERC-8004 on Base
+	registry  *registryScan // latest ERC-8004 registry sample
+	books     *bookkeeper
 	started   time.Time
 	scoreFee  int64
 	agent     *agent.Agent
@@ -111,6 +113,7 @@ func main() {
 	mux.HandleFunc("GET /api/ledger", s.handleLedger)
 	mux.HandleFunc("GET /api/market", s.handleMarket)
 	mux.HandleFunc("GET /api/scores", s.handleScores)
+	mux.HandleFunc("GET /api/books", s.handleBooks)
 	mux.HandleFunc("GET /api/score", s.handleScore)
 	mux.HandleFunc("POST /v1/report", s.handleReport)
 	mux.Handle("POST /mcp", s.mcpHandler())
@@ -143,6 +146,11 @@ func main() {
 			_, seq, err := s.chain.Publish(s.topic, msg)
 			return seq, err
 		})
+	}
+
+	// The books (revenue and costs) go on HCS once a day.
+	if hours := config.Int("BOOKS_HOURS", 24); hours > 0 && !s.chain.Dry {
+		go s.books.run(time.Duration(hours) * time.Hour)
 	}
 
 	srv := &http.Server{Addr: addr, Handler: x402.CORS(mux), ReadHeaderTimeout: 10 * time.Second}
@@ -234,6 +242,8 @@ func build() (*server, error) {
 	ag.OnPurchase = srv.houseReports
 	pw.OnSettled = srv.bookFee
 	srv.chainID = newOnchain()
+	srv.books = newBookkeeper(srv)
+	srv.registry = &registryScan{path: config.Get("AGENT_SCAN_PATH", "data/agents-scan.json")}
 	if ch.Dry && srv.chainID != nil {
 		srv.chainID.path = "" // a dry run reads agents but never posts to Base
 	}
@@ -368,7 +378,9 @@ func (s *server) handleScores(w http.ResponseWriter, _ *http.Request) {
 	if b, err := os.ReadFile(s.scores.Path + ".proof"); err == nil && json.Valid(b) {
 		proof = b
 	}
-	writeJSON(w, 200, map[string]any{"summary": s.scores.Summary(), "worst": s.scores.Worst(12), "best": s.scores.Best(12), "feeTinybar": s.scoreFee, "agents": agents, "proof": proof, "reports": s.scores.Feedback.Recent(8), "monitor": s.scores.LastRun()})
+	reg, samples, regProof := s.registry.get()
+	writeJSON(w, 200, map[string]any{"summary": s.scores.Summary(), "worst": s.scores.Worst(12), "best": s.scores.Best(12), "feeTinybar": s.scoreFee, "agents": agents, "proof": proof, "reports": s.scores.Feedback.Recent(8), "monitor": s.scores.LastRun(),
+		"registry": map[string]any{"summary": reg, "examples": samples, "proof": regProof}})
 }
 
 // handleScore checks one service by URL (calling it live when the scan did

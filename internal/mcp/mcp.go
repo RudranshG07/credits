@@ -19,6 +19,15 @@ type Backend interface {
 	Stats(ctx context.Context) (any, error)
 }
 
+// AgentChecker is an optional Backend extension: grade an ERC-8004 agent by id.
+type AgentChecker interface {
+	CheckAgent(ctx context.Context, id string) (any, error)
+}
+
+var agentTool = tool{"check_erc8004_agent", "Credit-check an ERC-8004 agent",
+	"Credit-check an agent registered in the ERC-8004 Identity Registry on Base, by its agent id, before trusting or paying it. Reads its registration file, calls every endpoint it lists, and returns a grade from A to F with the reasons: is the registration readable, do the endpoints answer, does it really ask for x402 payments if it says it takes them, does anything hide instructions for AI agents.",
+	obj(map[string]any{"agentId": map[string]any{"type": "string", "description": "The agent's id in the ERC-8004 Identity Registry on Base (0x8004A169FB4a3325136EB29fA0ceB6D2e539a432), e.g. \"1\""}}, "agentId"), readOnly}
+
 // Server is an MCP server for one backend.
 type Server struct {
 	Backend Backend
@@ -27,7 +36,7 @@ type Server struct {
 
 var versions = []string{"2025-06-18", "2025-03-26", "2024-11-05"}
 
-const instructions = "Credits is the credit score for paid AI agent services (x402). Before your agent pays an x402 service it has not used, call check_x402_service with the service URL. Grades: A and B are fine to pay; C is caution; D and F mean do not pay. The reasons say why: does not answer, cannot be paid, hides instructions for AI agents, listing farm, reports from agents that paid it."
+const instructions = "Credits is the credit score for paid AI agent services (x402). Before your agent pays an x402 service it has not used, call check_x402_service with the service URL. To check an ERC-8004 agent on Base by its id, call check_erc8004_agent. Grades: A and B are fine to pay; C is caution; D and F mean do not pay. The reasons say why: does not answer, cannot be paid, hides instructions for AI agents, listing farm, reports from agents that paid it."
 
 type tool struct {
 	Name        string         `json:"name"`
@@ -138,7 +147,11 @@ func (s *Server) call(ctx context.Context, req request) (any, *rpcError) {
 	case "ping":
 		return map[string]any{}, nil
 	case "tools/list":
-		return map[string]any{"tools": tools}, nil
+		list := tools
+		if _, ok := s.Backend.(AgentChecker); ok {
+			list = append(append([]tool{}, tools...), agentTool)
+		}
+		return map[string]any{"tools": list}, nil
 	case "tools/call":
 		var p struct {
 			Name      string          `json:"name"`
@@ -175,9 +188,10 @@ func (u unknownTool) Error() string { return "unknown tool: " + string(u) }
 
 func (s *Server) tool(ctx context.Context, name string, args json.RawMessage) (any, error) {
 	var a struct {
-		URL   string `json:"url"`
-		Query string `json:"query"`
-		Limit int    `json:"limit"`
+		URL     string          `json:"url"`
+		Query   string          `json:"query"`
+		Limit   int             `json:"limit"`
+		AgentID json.RawMessage `json:"agentId"`
 	}
 	_ = json.Unmarshal(args, &a)
 	switch name {
@@ -193,6 +207,16 @@ func (s *Server) tool(ctx context.Context, name string, args json.RawMessage) (a
 		return s.Backend.Search(ctx, a.Query, a.Limit)
 	case "x402_directory_stats":
 		return s.Backend.Stats(ctx)
+	case agentTool.Name:
+		ac, ok := s.Backend.(AgentChecker)
+		if !ok {
+			break
+		}
+		id := strings.Trim(strings.TrimSpace(string(a.AgentID)), `"`)
+		if id == "" || strings.Trim(id, "0123456789") != "" {
+			return nil, fmt.Errorf("pass the agent's numeric id in agentId")
+		}
+		return ac.CheckAgent(ctx, id)
 	}
 	return nil, unknownTool(name)
 }

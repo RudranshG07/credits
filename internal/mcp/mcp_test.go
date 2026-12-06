@@ -70,3 +70,31 @@ func TestProtocol(t *testing.T) {
 		t.Errorf("stdio: one reply for one request: %q", out.String())
 	}
 }
+
+type fakeAgents struct{ fake }
+
+func (fakeAgents) CheckAgent(_ context.Context, id string) (any, error) {
+	return map[string]any{"agentId": id, "grade": "B"}, nil
+}
+
+func TestAgentTool(t *testing.T) {
+	ask := func(s *Server, body string) string { return string(s.Handle(context.Background(), []byte(body))) }
+	list := `{"jsonrpc":"2.0","id":1,"method":"tools/list"}`
+	if strings.Contains(ask(&Server{Backend: fake{}}, list), "check_erc8004_agent") {
+		t.Fatal("agent tool listed for a backend that cannot check agents")
+	}
+	s := &Server{Backend: fakeAgents{}}
+	if !strings.Contains(ask(s, list), "check_erc8004_agent") {
+		t.Fatal("agent tool missing")
+	}
+	for _, id := range []string{`"42"`, `42`} {
+		out := ask(s, `{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"check_erc8004_agent","arguments":{"agentId":`+id+`}}}`)
+		if !strings.Contains(out, `\"agentId\": \"42\"`) || strings.Contains(out, "isError") {
+			t.Fatalf("id %s: %s", id, out)
+		}
+	}
+	out := ask(s, `{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"check_erc8004_agent","arguments":{"agentId":"0xabc"}}}`)
+	if !strings.Contains(out, `"isError":true`) {
+		t.Fatalf("bad id accepted: %s", out)
+	}
+}

@@ -31,9 +31,15 @@ func (s *server) handleOpenAPI(w http.ResponseWriter, _ *http.Request) {
 			}},
 			"/v1/score": map[string]any{"get": map[string]any{
 				"summary":     "Grade one service, paid per call over x402",
-				"description": "The same as /api/score?url=, paid with x402 (exact scheme on Hedera, 0.01 HBAR). Without payment it answers 402 with the payment request.",
+				"description": "The same as /api/score?url=, paid with x402 v2 (exact scheme): $0.01 USDC on Base (eip155:8453) or 0.01 HBAR on Hedera. Without payment it answers 402 with both payment options.",
 				"parameters":  []any{urlParam},
 				"responses":   map[string]any{"200": scoreResp, "402": map[string]any{"description": "Payment required (x402)"}},
+			}},
+			"/api/agent": map[string]any{"get": map[string]any{
+				"summary":     "Grade an ERC-8004 agent on Base",
+				"description": "Reads the agent's registration file from the ERC-8004 Identity Registry on Base, calls every endpoint it lists, and grades it from A to F with reasons. Free, 20 a minute per address.",
+				"parameters":  []any{map[string]any{"name": "id", "in": "query", "required": true, "schema": str, "description": "The agent id in the Identity Registry, e.g. 1"}},
+				"responses":   map[string]any{"200": map[string]any{"description": "Agent grade, registration, endpoints and Credits' on-chain post"}, "400": errResp, "404": errResp, "429": errResp},
 			}},
 			"/api/service": map[string]any{"get": map[string]any{
 				"summary":    "Everything known about one service: grade, verified reports, disputes, badge",

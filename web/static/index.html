@@ -95,6 +95,20 @@
 
   <div class="scan-stats" id="scanStats"></div>
 
+  <div class="block" id="registryBlock" hidden>
+    <div class="block-head"><span class="bullet">ERC-8004 agents on Base</span><span class="bullet" id="registryNote"></span></div>
+    <p class="dim hist-note" id="registryLede"></p>
+    <div class="scan-stats" id="registryStats"></div>
+    <div id="registryList" class="score-list"></div>
+    <form class="ask" id="agentForm">
+      <label for="aq" class="mono">Check any ERC-8004 agent on Base by its id</label>
+      <div class="ask-row">
+        <input id="aq" inputmode="numeric" autocomplete="off" placeholder="1, 24371, 1234347">
+        <button class="btn-neon big" type="submit">Check agent ↗</button>
+      </div>
+    </form>
+  </div>
+
   <div class="block">
     <div class="block-head"><span class="bullet">Wallets flooding the directory</span></div>
     <p class="dim hist-note">Each of these wallets is behind hundreds or thousands of listings, and nearly every one of them was paid at most once in 30 days. To an agent browsing the directory, they look like a busy marketplace.</p>
@@ -133,7 +147,8 @@
 client.Transport = c.Guard(nil)</code></pre></div>
       <div><h3>MCP, no code</h3><pre class="code mono"><code>https://creditspay.duckdns.org/mcp</code></pre></div>
       <div><h3>HTTP</h3><pre class="code mono"><code>GET /api/score?url=   free
-GET /v1/score?url=    0.01 HBAR, x402</code></pre></div>
+GET /v1/score?url=    $0.01 USDC on Base, x402
+GET /api/agent?id=    any ERC-8004 agent</code></pre></div>
     </div>
     <p class="dim hist-note">When a service asks for payment, its grade is checked first. Below the minimum, the payment never happens.</p>
   </div>
@@ -173,7 +188,7 @@ GET /v1/score?url=    0.01 HBAR, x402</code></pre></div>
       <div class="spec-tables">
         <dl class="spec-table">
           <div><dt>Paid lookup</dt><dd>$0.01 USDC on Base, or 0.01 HBAR, over x402</dd></div>
-          <div><dt>Identity</dt><dd>ERC-8004 agent on Base <a class="btn-ink" id="erc8004Link" href="/agent.json">Registration</a></dd></div>
+          <div><dt>Identity</dt><dd>ERC-8004 agent on Base agent #1234348 <a class="btn-ink" id="erc8004Link" href="/a?id=1234348">View</a></dd></div>
           <div><dt>Records</dt><dd>Grades in the ERC-8004 Reputation Registry; scans, reports and monitor passes on Hedera</dd></div>
         </dl>
         <dl class="spec-table">

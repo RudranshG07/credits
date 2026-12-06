@@ -1,14 +1,17 @@
 # Credits
 
-**The credit score for AI agents.** Agents now pay other agents for data, and anyone can list a paid service. Credits checks every one before your agent pays it: does it answer, can it actually be paid, does it try to trick the AI, is its usage real, and what did agents that paid it get. Scores, reports and scans are recorded on Hedera.
+**The credit score for AI agents.** Agents now pay other agents for data, and anyone can list a paid service or register an agent. Credits checks every one before your agent pays it: does it answer, can it actually be paid, does it try to trick the AI, is its usage real, and what did agents that paid it get. It grades every x402 service and any ERC-8004 agent on Base, takes payment in USDC on Base, posts grades to the ERC-8004 Reputation Registry, and keeps its scans and reports on Hedera.
 
 Built for ETHGlobal Agentic Markets (December 2026).
 
 ## Try it live
 
 - **Check a service:** [creditspay.duckdns.org](https://creditspay.duckdns.org). Paste any x402 service URL, or search by name. Every service has a credit report page, for example [api.exa.ai/search](https://creditspay.duckdns.org/s?url=https://api.exa.ai/search): grade, reasons, uptime, verified reports, badge and a way to dispute the grade.
+- **Check an ERC-8004 agent:** type an agent id on the homepage, or open [/a?id=1](https://creditspay.duckdns.org/a?id=1).
 - **Add it to your agent:** [creditspay.duckdns.org/docs](https://creditspay.duckdns.org/docs). One line in JavaScript or Go, or the MCP server at `https://creditspay.duckdns.org/mcp`.
 - **Telegram:** [@Credits_pay_bot](https://t.me/Credits_pay_bot). Send a URL or a name to check it, `/stats` for the directory findings, `/buy` to watch a shopping agent check its sources before paying.
+- **Live agent:** [/agent](https://creditspay.duckdns.org/agent). A shopping agent built on Credits, buying research over x402 and settling on Hedera testnet.
+- **On Base:** Credits is ERC-8004 agent [#1234348](https://creditspay.duckdns.org/a?id=1234348) ([registration tx](https://basescan.org/tx/0x1feba1f4c79be88927b38d976033f4ddbee1790c9ce1fbc5cfe01e71b0016925)). Example grade posted to the Reputation Registry: [tx](https://basescan.org/tx/0xc6e0691762260d946e089b5516bac445791e35d15d18e9666cbb55489f6a86d4). Example paid lookup, $0.01 USDC settled by PayAI: [tx](https://basescan.org/tx/0xf16180b6392da02fc5ab77bf4b7212091509b639d23743c26119e4b30def8776). `/v1/score` is listed in the PayAI x402 directory. Try it yourself: `go run ./cmd/x402pay "https://creditspay.duckdns.org/v1/score?url=https://api.exa.ai/search"`.
 - **Proof:** every scan fingerprint, monitor pass, outcome report and purchase receipt is on HCS topic [0.0.11747964](https://hashscan.io/testnet/topic/0.0.11747964).
 
 ## What we found
@@ -28,6 +31,21 @@ We read both public x402 directories (Coinbase Bazaar and PayAI) on December 6, 
 To an agent browsing the directory, it looks like a busy marketplace. Most of it is not. A "used" listing says almost nothing, and nothing tells an agent which services to trust before it pays. Credits does.
 
 The scan's SHA-256 is on HCS (message #41), so the numbers above can be checked against the published file.
+
+### ERC-8004 agents on Base
+
+ERC-8004 gives agents an on-chain identity: 1,234,347 are registered in the Identity Registry on Base. We picked 1,000 at random (seed 20261206), read each registration file and called every endpoint it lists.
+
+| | |
+|---|---|
+| Hosted by one platform (centralcity.ai), each with its own owner wallet | **909** of 1,000 |
+| Registration file we could read | **972** |
+| List an endpoint that answers | **943** |
+| Say they take x402 payments | **45** |
+| ...that asked us for a payment at any endpoint they list | **0** |
+| No registration file at all | **24** |
+
+A registry entry tells an agent who someone is, not whether they deliver. Credits grades the entry the same way it grades a service: [/a?id=](https://creditspay.duckdns.org/a?id=1) for any agent, `check_erc8004_agent` over MCP. The sample's SHA-256 is on HCS (message #46); rerun it with `go run ./cmd/erc8004 scan 1000`.
 
 ## How it works
 
@@ -65,13 +83,14 @@ claude mcp add --transport http credits https://creditspay.duckdns.org/mcp
 | Request | Price | |
 |---|---|---|
 | `GET /api/score?url=` | free, 60 a minute | Score of one service; checked live if it is not in the scan |
-| `GET /v1/score?url=` | 0.01 HBAR over x402 on Hedera | The same, for agents that pay per call |
+| `GET /v1/score?url=` | $0.01 USDC on Base, or 0.01 HBAR, over x402 | The same, for agents that pay per call; listed in the x402 directories |
+| `GET /api/agent?id=` | free, 20 a minute | Grade of any ERC-8004 agent on Base |
 | `GET /api/score?q=` | free | Search by name, URL or description |
 | `POST /v1/report` | free | Outcome report, signed by the paying wallet |
 | `GET /api/service?url=` | free | Everything on the credit report: grade, reports, disputes, badge |
 | `POST /api/dispute` | free | Ask for a grade to be looked at again; rechecks at once |
 | `GET /badge?url=` | free | SVG badge with the current grade, linking to the credit report |
-| `POST /mcp` | free | MCP over HTTP: `check_x402_service`, `search_x402_services`, `x402_directory_stats` |
+| `POST /mcp` | free | MCP over HTTP: `check_x402_service`, `search_x402_services`, `x402_directory_stats`, `check_erc8004_agent` |
 
 The full spec is at [`/openapi.json`](https://creditspay.duckdns.org/openapi.json) (OpenAPI 3.1).
 
@@ -125,7 +144,30 @@ POST /v1/submit  {"transaction": "<base64, now signed by the payer>"}
 
 Credits refuses to submit anything whose transfers differ from the split it prepared. `GET /v1` describes the API.
 
-## Why Hedera
+## Economic model
+
+Credits is an agent with its own accounts: treasury `0.0.11733296` and shopping agent `0.0.11747956` on Hedera, and a wallet on Base for ERC-8004 posts. It earns for its work and pays for its inputs, and keeps public books.
+
+| Earns | Price | Paid by |
+|---|---|---|
+| Paid lookup, `GET /v1/score` | $0.01 USDC on Base, or 0.01 HBAR | Any agent, over x402 |
+| Settlement API, `POST /v1/attribute` | 0.05 HBAR | Outside shopping agents |
+| Commission | 10% of each purchase's commission | Merchants, inside the split |
+
+| Pays | For |
+|---|---|
+| Research | x402 payments to the sources its shopping agent reads |
+| Hedera fees | HCS messages (scans, monitor passes, reports, receipts, the books) and split transactions |
+| Gas on Base | Posting grades to the ERC-8004 Reputation Registry, at most 100 a day |
+| Model calls | Product research and influence measurement, at list price |
+
+Hosting is Oracle Always Free. [`GET /api/books`](https://creditspay.duckdns.org/api/books) shows the profit and loss since launch, split into revenue from outside agents and from our own accounts; the "The books" section of [/agent](https://creditspay.duckdns.org/agent) shows it on a page. Hedera fees are read from the mirror node, not from our own records, so anyone can check them. Once a day the books go on HCS topic 0.0.11747964 as a `books` message.
+
+A lookup costs Credits almost nothing to serve (the scan is precomputed; a live check is one HTTP call), so each $0.01 is nearly all margin. The fixed costs are the 6-hourly monitor (one HCS message a pass) and grade posts on Base (a fraction of a cent each).
+
+## Why Base and Hedera
+
+- **Base** is where agents pay: most x402 traffic is USDC on Base, and the ERC-8004 registries live there. Credits takes payment in USDC on Base, checks reports against Base payments, and posts grades where any contract can read them.
 
 - A credit bureau is only as good as its records. HCS gives a cheap, ordered, public log: scan fingerprints, monitor passes, outcome reports and receipts can all be checked and none can be quietly rewritten.
 - One `TransferTransaction` can credit many accounts atomically, so "one purchase pays everyone" is literally one transaction on HashScan.
@@ -141,14 +183,15 @@ The official x402 Go SDK does not support Hedera yet, so `internal/x402` impleme
 |---|---|
 | x402 directories (Coinbase Bazaar, PayAI) | A listing and a usage count, which a wallet can inflate by paying itself once per listing |
 | x402 explorers (x402scan) | Transaction and usage statistics for people to browse |
-| ERC-8004 (Trustless Agents) | A standard for on-chain identity, reputation and validation registries: where feedback lives, not a score of x402 services. Credits' payment-verified reports could be posted to it |
+| ERC-8004 (Trustless Agents) | A standard for on-chain identity, reputation and validation registries: where feedback lives, not who checked it. Credits is a registered ERC-8004 agent, grades any agent in the registry, and posts its grades to the Reputation Registry |
 | **Credits** | A grade for any x402 service from live checks, uptime and reports verified against the reporter's own payment, plus a guard that refuses to pay below a minimum |
 
 ## Honest notes
 
 - The scan calls 40 listings per host at most, 29,775 in all; the rest are graded from their listing and cannot get an A. A live check on request calls any of them.
 - Outcome reports need a payment the reporter made, so they cannot be faked from public transactions. A service owner could still pay itself and report; each wallet counts once and the effect is capped, which makes that expensive, not impossible.
-- The paid score API settles on Hedera testnet. Most x402 traffic is USDC on Base, which reports already verify; accepting payment on Base is next.
+- The paid score API settles in USDC on Base mainnet through the PayAI facilitator; the HBAR option settles on Hedera testnet. The shopping agent at /agent runs on Hedera testnet.
+- ERC-8004 grades are posted to the Reputation Registry from Credits' own wallet, at most once a week per agent and at most 100 a day, so the gas bill stays small and known.
 - The shopping store is a demo. For each request, the model invents three products with fictional brand names, and the research the house sources sell about them, written so the sources disagree. Fictional brands mean no real company gets made-up test results. The payments, influence measurement, cheat guard and receipts are real.
 - Prices settle at a demo rate ($1 = 0.01 test HBAR). When the agent wallet drops below 60 HBAR, the treasury tops it up, so visitors cannot drain it.
 - Commissions from our own agent's purchases are funded by us. The ledger reports Credits revenue from outside agents (API fees and cuts from outside purchases) separately and only counts those as outside revenue.
@@ -212,6 +255,8 @@ Its commission share goes to the account it asked to be paid at in its x402 chal
 cmd/credits     server, UI, score API, MCP, reports, monitor
 cmd/scan        scans the x402 directories and grades every service
 cmd/credits-mcp the MCP server over stdio
+cmd/erc8004     registers Credits as an ERC-8004 agent; samples and grades the registry
+cmd/x402pay     pays any x402 URL in USDC on Base, the way an agent would
 pkg/credits     Go guard for agents: check before paying
 sdk/js          JavaScript guard (one file, no dependencies)
 internal/score  grading, live checks, monitor, outcome reports, payment and signature verification
@@ -220,7 +265,9 @@ cmd/sources     demo store and house research agents behind x402 paywalls
 cmd/setup       testnet provisioning
 cmd/audit       independent receipt verification via the mirror node
 cmd/example-agent  an outside agent settling through the API
-internal/x402       x402 v2 client + paywall for Hedera exact
+internal/x402       x402 v2 client + paywall: Hedera exact, and EIP-3009 USDC on Base
+internal/evm        minimal Base client: ABI, EIP-1559 signing, RPC with fallback
+internal/erc8004    ERC-8004 Identity and Reputation registries, agent grading
 internal/chain      Hedera: accounts, split transactions, HCS
 internal/influence  Shapley and leave-one-out attribution
 internal/guard      cheat detection

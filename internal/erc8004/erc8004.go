@@ -145,10 +145,45 @@ func (c *Client) read(ctx context.Context, uri string) ([]byte, error) {
 		s, err := url.PathUnescape(data)
 		return []byte(s), err
 	case strings.HasPrefix(uri, "ipfs://"):
-		uri = c.IPFS + strings.TrimPrefix(strings.TrimPrefix(uri, "ipfs://"), "ipfs/")
+		return c.readIPFS(ctx, strings.TrimPrefix(strings.TrimPrefix(uri, "ipfs://"), "ipfs/"))
 	case !strings.HasPrefix(uri, "https://") && !strings.HasPrefix(uri, "http://"):
 		return nil, fmt.Errorf("unsupported registration URI scheme: %.40s", uri)
 	}
+	if _, cid, ok := strings.Cut(uri, "/ipfs/"); ok && cid != "" {
+		if b, err := c.get(ctx, uri); !errors.Is(err, ErrUnavailable) {
+			return b, err
+		}
+		return c.readIPFS(ctx, cid) // a public gateway turned us away; try others
+	}
+	return c.get(ctx, uri)
+}
+
+// ErrUnavailable means a gateway refused us (rate limit), so the agent
+// could not be checked; it says nothing about the agent itself.
+var ErrUnavailable = errors.New("registration file temporarily unavailable to Credits")
+
+var gateways = []string{"https://ipfs.io/ipfs/", "https://dweb.link/ipfs/", "https://gateway.pinata.cloud/ipfs/", "https://w3s.link/ipfs/"}
+
+func (c *Client) readIPFS(ctx context.Context, cid string) ([]byte, error) {
+	list := gateways
+	if c.IPFS != "" && c.IPFS != gateways[0] {
+		list = append([]string{c.IPFS}, gateways...)
+	}
+	var last error
+	for _, g := range list {
+		b, err := c.get(ctx, g+cid)
+		if err == nil || !errors.Is(err, ErrUnavailable) && !strings.Contains(err.Error(), "unreachable") {
+			return b, err
+		}
+		last = err
+	}
+	if errors.Is(last, ErrUnavailable) {
+		return nil, ErrUnavailable
+	}
+	return nil, fmt.Errorf("registration file not found on any IPFS gateway (%v)", last)
+}
+
+func (c *Client) get(ctx context.Context, uri string) ([]byte, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, uri, nil)
 	if err != nil {
 		return nil, err
@@ -158,6 +193,9 @@ func (c *Client) read(ctx context.Context, uri string) ([]byte, error) {
 		return nil, fmt.Errorf("registration file unreachable: %v", err)
 	}
 	defer resp.Body.Close()
+	if resp.StatusCode == http.StatusTooManyRequests {
+		return nil, fmt.Errorf("%w (HTTP 429)", ErrUnavailable)
+	}
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("registration file answered HTTP %d", resp.StatusCode)
 	}

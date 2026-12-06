@@ -17,7 +17,6 @@ import (
 	"github.com/RudranshG07/some/internal/config"
 	"github.com/RudranshG07/some/internal/erc8004"
 	"github.com/RudranshG07/some/internal/evm"
-	"github.com/RudranshG07/some/internal/score"
 )
 
 // onchain keeps Credits' ERC-8004 identity and the grades it has posted
@@ -149,105 +148,15 @@ func (o *onchain) maybePost(id *big.Int, a agentReport) {
 	}()
 }
 
-type endpointGrade struct {
-	Name   string        `json:"name"`
-	URL    string        `json:"url"`
-	Report *score.Report `json:"report,omitempty"`
-	Error  string        `json:"error,omitempty"`
-}
-
+// agentReport is an ERC-8004 agent's grade plus Credits' on-chain post of it.
 type agentReport struct {
-	AgentID      string                `json:"agentId"`
-	Registry     string                `json:"registry"`
-	Owner        string                `json:"owner"`
-	URI          string                `json:"uri"`
-	Registration *erc8004.Registration `json:"registration,omitempty"`
-	Endpoints    []endpointGrade       `json:"endpoints"`
-	Score        int                   `json:"score"`
-	Grade        string                `json:"grade"`
-	Flags        []string              `json:"flags"`
-	OnChain      *posted               `json:"onchain,omitempty"`
+	erc8004.AgentReport
+	OnChain *posted `json:"onchain,omitempty"`
 }
 
-// gradeAgent checks an ERC-8004 agent: is its registration readable, do
-// its endpoints answer, and does it really take x402 payments if it says so.
 func (s *server) gradeAgent(ctx context.Context, id *big.Int) (agentReport, error) {
-	a := agentReport{AgentID: id.String(), Registry: erc8004.RegistryID(erc8004.BaseChainID)}
-	owner, err := s.chainID.c.Owner(ctx, id)
-	if err != nil {
-		return a, fmt.Errorf("no ERC-8004 agent %s on Base", id)
-	}
-	a.Owner = owner
-	a.URI, _ = s.chainID.c.AgentURI(ctx, id)
-	sc := 100
-	flag := func(pts int, why string) { sc -= pts; a.Flags = append(a.Flags, why) }
-	reg, err := s.chainID.c.Fetch(ctx, a.URI)
-	if err != nil {
-		flag(100, "registration file: "+err.Error())
-	} else {
-		a.Registration = reg
-		if reg.Type != erc8004.RegistrationType {
-			flag(10, "registration file does not declare the ERC-8004 registration type")
-		}
-		if !reg.Active {
-			a.Flags = append(a.Flags, "marked inactive by its owner")
-		}
-		seen := map[string]bool{}
-		for _, sv := range reg.AllServices() {
-			u := strings.TrimSpace(sv.Endpoint)
-			if strings.EqualFold(sv.Name, "OASF") { // points at the OASF schema, not the agent
-				continue
-			}
-			if (!strings.HasPrefix(u, "https://") && !strings.HasPrefix(u, "http://")) || seen[u] || len(a.Endpoints) >= 4 {
-				continue
-			}
-			seen[u] = true
-			eg := endpointGrade{Name: sv.Name, URL: u}
-			if r, err := s.scores.Check(ctx, u); err != nil {
-				eg.Error = err.Error()
-			} else {
-				eg.Report = &r
-			}
-			a.Endpoints = append(a.Endpoints, eg)
-		}
-		alive, payable, tricky := 0, 0, false
-		for _, e := range a.Endpoints {
-			if e.Report == nil {
-				continue
-			}
-			if e.Report.Probe.Alive || score.Answered(e.Report.Listing, e.Report.Probe) {
-				alive++
-			}
-			if e.Report.Probe.Payable {
-				payable++
-			}
-			for _, f := range e.Report.Flags {
-				if strings.HasPrefix(f, "hides instructions") {
-					tricky = true
-				}
-			}
-		}
-		switch {
-		case tricky:
-			sc = 0
-			a.Flags = append(a.Flags, "an endpoint hides instructions for AI agents")
-		case len(a.Endpoints) == 0:
-			flag(40, "lists no web endpoint to check")
-		case alive == 0:
-			flag(60, "none of its endpoints answer")
-		case alive < len(a.Endpoints):
-			flag(15, fmt.Sprintf("%d of %d endpoints do not answer", len(a.Endpoints)-alive, len(a.Endpoints)))
-		}
-		if reg.X402Support && payable == 0 && len(a.Endpoints) > 0 {
-			flag(25, "says it takes x402 payments, but no endpoint asks for one")
-		}
-		if payable == 0 {
-			sc = min(sc, 80) // an A needs a payment request we could see
-		}
-	}
-	a.Score = max(0, min(100, sc))
-	a.Grade = score.GradeOf(a.Score)
-	return a, nil
+	r, err := erc8004.GradeAgent(ctx, s.chainID.c, s.scores.Check, id)
+	return agentReport{AgentReport: r}, err
 }
 
 func (s *server) handleAgent(w http.ResponseWriter, r *http.Request) {
@@ -301,3 +210,52 @@ func (s *server) handleRegistration(w http.ResponseWriter, _ *http.Request) {
 }
 
 func agentPage(id string) string { return publicURL() + "/a?id=" + url.QueryEscape(id) }
+
+// registryScan is the latest random sample of the ERC-8004 registry on Base
+// (written by go run ./cmd/erc8004 scan), cached until the file changes.
+type registryScan struct {
+	mu      sync.Mutex
+	path    string
+	mod     time.Time
+	summary json.RawMessage
+	samples []json.RawMessage
+}
+
+func (rs *registryScan) get() (json.RawMessage, []json.RawMessage, json.RawMessage) {
+	rs.mu.Lock()
+	defer rs.mu.Unlock()
+	st, err := os.Stat(rs.path)
+	if err != nil {
+		return nil, nil, nil
+	}
+	if !st.ModTime().Equal(rs.mod) {
+		var f struct {
+			Summary json.RawMessage       `json:"summary"`
+			Agents  []erc8004.AgentReport `json:"agents"`
+		}
+		if b, err := os.ReadFile(rs.path); err == nil && json.Unmarshal(b, &f) == nil {
+			rs.mod, rs.summary, rs.samples = st.ModTime(), f.Summary, nil
+			// A few real examples for the homepage: one per grade, worst first.
+			seen := map[string]bool{}
+			for _, g := range []string{"F", "D", "C", "B"} {
+				for _, a := range f.Agents {
+					if a.Grade != g || seen[g] || a.Registration == nil && g != "F" {
+						continue
+					}
+					seen[g] = true
+					name := fmt.Sprintf("Agent %s", a.AgentID)
+					if a.Registration != nil && a.Registration.Name != "" {
+						name = a.Registration.Name
+					}
+					b, _ := json.Marshal(map[string]any{"agentId": a.AgentID, "name": name, "grade": a.Grade, "score": a.Score, "flags": a.Flags, "uri": a.URI})
+					rs.samples = append(rs.samples, b)
+				}
+			}
+		}
+	}
+	proof, _ := os.ReadFile(rs.path + ".proof")
+	if !json.Valid(proof) {
+		proof = nil
+	}
+	return rs.summary, rs.samples, proof
+}

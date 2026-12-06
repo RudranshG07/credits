@@ -98,7 +98,7 @@ httpClient.Transport = c.Guard(httpClient.Transport)
 if err := c.Allow(ctx, serviceURL); credits.IsBlocked(err) { /* do not pay */ }</code></pre>
 
 <h2 id="mcp">MCP</h2>
-<p>Three tools: <code>check_x402_service</code>, <code>search_x402_services</code> and <code>x402_directory_stats</code>. Clients that take a remote server URL need nothing installed:</p>
+<p>Four tools: <code>check_x402_service</code>, <code>search_x402_services</code>, <code>x402_directory_stats</code> and <code>check_erc8004_agent</code> (the hosted server only). Clients that take a remote server URL need nothing installed:</p>
 <pre><code>https://creditspay.duckdns.org/mcp
 
 # Claude Code
@@ -114,7 +114,8 @@ claude mcp add credits -- credits-mcp
 <table>
   <tr><th>Request</th><th>Price</th><th>What it does</th></tr>
   <tr><td><code>GET /api/score?url=</code></td><td>free, 60 a minute</td><td>Score of one service. Services not in the latest scan are called live.</td></tr>
-  <tr><td><code>GET /v1/score?url=</code></td><td>0.01 HBAR, x402 on Hedera</td><td>The same check for agents that pay per call, with no rate limit.</td></tr>
+  <tr><td><code>GET /v1/score?url=</code></td><td>$0.01 USDC on Base, or 0.01 HBAR, over x402</td><td>The same check for agents that pay per call, with no rate limit. The 402 response offers both; settled by the PayAI facilitator on Base. Listed in the x402 directories.</td></tr>
+  <tr><td><code>GET /api/agent?id=</code></td><td>free, 20 a minute</td><td>Grade any agent in the ERC-8004 Identity Registry on Base by its id. <a href="#erc8004">Below.</a></td></tr>
   <tr><td><code>GET /api/score?q=</code></td><td>free</td><td>Search by name, URL or description.</td></tr>
   <tr><td><code>POST /v1/report</code></td><td>free</td><td>Report how a paid service performed. <a href="#report">Below.</a></td></tr>
   <tr><td><code>GET /api/reports?url=</code></td><td>free</td><td>Verified reports for one service.</td></tr>
@@ -128,6 +129,17 @@ claude mcp add credits -- credits-mcp
 <pre><code>curl -s "https://creditspay.duckdns.org/api/score?url=https://api.exa.ai/search"
 { "resource": "https://api.exa.ai/search", "grade": "A", "score": 100, "flags": [],
   "payers30": 139, "probe": { "status": 402, "payable": true, "latencyMs": 212 } }</code></pre>
+
+<h2 id="erc8004">ERC-8004 agents</h2>
+<p>ERC-8004 gives an agent an on-chain identity on Base: an id in the Identity Registry (<code>0x8004A169FB4a3325136EB29fA0ceB6D2e539a432</code>) pointing to a registration file that lists its endpoints. Credits reads that file, calls every endpoint it lists, and grades the agent the same way as a service:</p>
+<ul>
+  <li>No registration file, or one that cannot be read: F.</li>
+  <li>No endpoint answers: minus 60. Some do not: minus 15. No web endpoint at all: minus 40.</li>
+  <li>Says it takes x402 payments, but no endpoint asks for one: minus 25.</li>
+  <li>An endpoint hides instructions for AI agents: 0.</li>
+  <li>An A needs an endpoint that really asks for an x402 payment; without one, the best grade is B.</li>
+</ul>
+<p>Open <code>/a?id=</code> for the agent's credit report, or call <code>GET /api/agent?id=</code>. Credits posts each grade to the ERC-8004 Reputation Registry (<code>0x8004BAa17C55a88189AE136b182e5fdA19dE9b63</code>) with the tag <code>credits-grade</code>, at most once a week per agent, so any contract or agent can read it with <code>getSummary</code>, filtered by Credits' address. Credits is itself a registered agent; its registration file is at <a href="/agent.json">/agent.json</a>.</p>
 
 <h2 id="report">Report an outcome</h2>
 <p>After your agent pays a service, tell Credits how it went. This is what makes the score a credit history instead of a one-off check. Reports count only when:</p>
@@ -183,7 +195,7 @@ await report({ service, tx: txHash, result: "delivered", signature: await accoun
 
 <h2 id="proof">Proof on Hedera</h2>
 <p>The full scan is fingerprinted (SHA-256) on Hedera Consensus Service topic <a href="https://hashscan.io/testnet/topic/0.0.11747964">0.0.11747964</a>, along with every monitor pass and every outcome report. Anyone can check that the scores we serve are the ones we published.</p>
-<p>Source code: <a href="https://github.com/RudranshG07/some">github.com/RudranshG07/some</a>. Credits is in public beta: paid lookups settle on Hedera testnet, and reports are verified on mainnet chains (Base, Polygon, Arbitrum, Optimism, Solana) and Hedera.</p>
+<p>Source code: <a href="https://github.com/RudranshG07/some">github.com/RudranshG07/some</a>. Credits is in public beta: paid lookups settle in USDC on Base mainnet or in HBAR on Hedera testnet, grades go to the ERC-8004 Reputation Registry on Base, and reports are verified on mainnet chains (Base, Polygon, Arbitrum, Optimism, Solana) and Hedera.</p>
 </main>
 </div>
 </body>

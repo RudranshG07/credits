@@ -2,6 +2,8 @@ package main
 
 import (
 	"context"
+	"fmt"
+	"math/big"
 	"net/http"
 	"net/url"
 
@@ -52,7 +54,30 @@ func (b scoreBackend) Stats(context.Context) (any, error) {
 	return map[string]any{"summary": sum, "monitor": b.s.scores.LastRun()}, nil
 }
 
-var _ mcp.Backend = scoreBackend{}
+func (b scoreBackend) CheckAgent(ctx context.Context, id string) (any, error) {
+	if b.s.chainID == nil {
+		return nil, fmt.Errorf("ERC-8004 checks are not set up on this server")
+	}
+	n, ok := new(big.Int).SetString(id, 10)
+	if !ok {
+		return nil, fmt.Errorf("bad agent id %q", id)
+	}
+	a, err := b.s.gradeAgent(ctx, n)
+	if err != nil {
+		return nil, err
+	}
+	b.s.chainID.maybePost(n, a)
+	a.OnChain = b.s.chainID.lastPost(a.AgentID)
+	return struct {
+		agentReport
+		ReportPage string `json:"reportPage"`
+	}{a, agentPage(id)}, nil
+}
+
+var (
+	_ mcp.Backend      = scoreBackend{}
+	_ mcp.AgentChecker = scoreBackend{}
+)
 
 // mcpHandler serves MCP over HTTP, limited per caller.
 func (s *server) mcpHandler() http.Handler {

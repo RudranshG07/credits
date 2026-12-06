@@ -347,3 +347,4 @@ table.split tr.top td:last-child { font-weight: 700; }
 .shop-head { font: 400 clamp(2.8rem, 8vw, 7.5rem)/0.9 var(--display); letter-spacing: -0.045em; max-width: 14ch; }
 .shop-lede { margin-top: 1.6rem; max-width: 62ch; opacity: 0.75; }
 .shop-page .try { z-index: 1; }
+#agentForm { margin: 2.2rem 0 0; }

@@ -585,6 +585,27 @@ $("#auditBtn").addEventListener("click", async () => {
   btn.textContent = "Verify every receipt on chain";
 });
 
+async function loadBooks() {
+  if (!has("#books")) return;
+  let b;
+  try { b = await (await fetch("/api/books")).json(); } catch { return; }
+  const usd = (v) => (v < 0 ? "-$" : "$") + Math.abs(v).toFixed(v && Math.abs(v) < 1 ? 4 : 2);
+  const stat = (k, v, s) => el("div", { class: "stat" }, el("span", { class: "mono", text: k }), el("b", { text: v }), el("small", { class: "mono", text: s }));
+  const r = b.revenue, c = b.costs;
+  $("#booksStats").replaceChildren(
+    stat("Earned in HBAR", hbar(r.hbarTinybar), `${hbar(r.outsideHbarTinybar)} from agents that are not ours`),
+    stat("Earned in USDC on Base", usd(r.usdc / 1e6), `${usd(r.outsideUsdc / 1e6)} from outside agents, ${r.paidCalls} paid calls`),
+    stat("Paid for research", hbar(c.researchTinybar), "x402 payments to research sources"),
+    stat("Paid in fees", hbar(c.hederaFeesTinybar), `${c.hederaTxs} Hedera transactions, ${c.hcsMessages} HCS messages. Base gas: ${(Number(c.baseGasWei) / 1e18).toFixed(6)} ETH`),
+    stat("Net", hbar(b.net.hbarTinybar), `In USD terms: ${usd(b.net.usd)} after ${usd(c.aiUsd)} of model calls`));
+  const a = $("#booksHcs");
+  if (b.published?.seq) {
+    a.textContent = `Books on Hedera, message #${b.published.seq} ↗`;
+    a.href = `https://hashscan.io/${cfg?.network || "testnet"}/topic/${cfg?.topic || "0.0.11747964"}`;
+  } else a.textContent = "First entry on Hedera within a day";
+  $("#booksNote").append(" Accounts: " + (b.accounts || []).join(", ") + ".");
+}
+
 async function init() {
   cfg = await (await fetch("/api/config")).json();
   const net = cfg.dryRun ? "Dry run: simulated, nothing on Hedera" : "Hedera " + cfg.network;
@@ -596,6 +617,7 @@ async function init() {
   if (SHOP) {
     renderSources();
     await loadLedger();
+    loadBooks();
   }
 }
 placeSlab();
@@ -752,6 +774,28 @@ async function loadScores() {
     $("#receiptNo").textContent = d.proof?.seq ? `Scan fingerprint #${d.proof.seq}` : "Live scan";
     setReceiptNote();
   }
+  const rg = d.registry?.summary;
+  if (rg?.sampled) {
+    const rp = (n) => Math.round((100 * (n || 0)) / rg.sampled) + "%";
+    const hosts = Object.entries(rg.hosts || {}).sort((a, b) => b[1] - a[1]);
+    const [topHost, topN] = hosts[0] || ["", 0];
+    $("#registryBlock").hidden = false;
+    $("#registryLede").textContent = `ERC-8004 gives agents an on-chain identity. ${fmtN(rg.registered)} are registered on Base. We picked ${fmtN(rg.sampled)} at random, read each registration file and called every endpoint it lists.`;
+    const p = d.registry.proof;
+    $("#registryNote").replaceChildren(p?.seq ? el("a", { href: `https://hashscan.io/testnet/topic/${p.topic}`, target: "_blank", rel: "noopener", text: `Sample fingerprint, message #${p.seq} ↗` }) : "");
+    const stat = (n, label) => el("div", {}, el("b", { text: n }), el("span", { text: label }));
+    $("#registryStats").replaceChildren(
+      stat(rp(topN), `are hosted by one platform, ${topHost}, each with its own wallet`),
+      stat(rp(rg.readable), "have a registration file we could read"),
+      stat(rp(rg.anyAnswers), "list an endpoint that answers"),
+      stat(fmtN(rg.claimsX402), `say they take x402 payments. ${fmtN(rg.payable)} asked us for one at any endpoint they list`),
+      stat(rp(rg.sampled - rg.readable), "have no registration file, or one we cannot read"));
+    $("#registryList").replaceChildren(...(d.registry.examples || []).map((a) => el("div", { class: "srow" },
+      el("span", { class: "grade g-" + a.grade, text: a.grade }),
+      el("div", {}, el("a", { class: "name", href: "/a?id=" + a.agentId, text: a.name }), el("div", { class: "mono dim", text: "Agent #" + a.agentId })),
+      el("span", { class: "sc", text: `${a.score}/100` }),
+      el("div", { class: "why", text: (a.flags || []).join("; ") || "Registration readable and every endpoint answers. No payment request seen, so it stops at B." }))));
+  }
   fillList("#worstList", d.worst, "No scan yet.");
   fillList("#bestList", d.best, "No scan yet.");
   fillList("#agentHistory", d.agents, "No purchases yet.");
@@ -787,6 +831,11 @@ $("#scoreForm").addEventListener("submit", async (ev) => {
 loadScores();
 
 // The first-screen check: a URL opens its credit report, a name searches.
+$("#agentForm")?.addEventListener("submit", (ev) => {
+  ev.preventDefault();
+  const id = ($("#aq").value.match(/\d+/) || [])[0];
+  if (id) location.href = "/a?id=" + id;
+});
 $("#heroForm")?.addEventListener("submit", (ev) => {
   ev.preventDefault();
   const q = $("#hq").value.trim();

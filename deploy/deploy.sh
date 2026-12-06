@@ -28,6 +28,9 @@ mkdir -p "$out/data" && [[ -f data/ledger.jsonl ]] && cp data/ledger.jsonl "$out
 # The latest scan, compressed: about 90 MB of JSON becomes a few MB.
 [[ -f data/scores.json ]] && gzip -c data/scores.json > "$out/data/scores.json.gz"
 [[ -f data/scores.json.proof ]] && cp data/scores.json.proof "$out/data/"
+# The ERC-8004 registry sample and its fingerprint.
+[[ -f data/agents-scan.json ]] && gzip -c data/agents-scan.json > "$out/data/agents-scan.json.gz"
+[[ -f data/agents-scan.json.proof ]] && cp data/agents-scan.json.proof "$out/data/"
 echo "PUBLIC_URL=https://$domain" > "$out/public.env"
 sed "s/{DOMAIN}/$domain/" deploy/Caddyfile > "$out/Caddyfile"
 
@@ -45,6 +48,10 @@ chmod 600 /opt/credits/.env /opt/credits/.env.local
 if [[ -f data/scores.json.gz ]]; then
   gunzip -c data/scores.json.gz > /opt/credits/data/scores.json.tmp && mv /opt/credits/data/scores.json.tmp /opt/credits/data/scores.json
   cp data/scores.json.proof /opt/credits/data/ 2>/dev/null || true
+fi
+if [[ -f data/agents-scan.json.gz ]]; then
+  gunzip -c data/agents-scan.json.gz > /opt/credits/data/agents-scan.json.tmp && mv /opt/credits/data/agents-scan.json.tmp /opt/credits/data/agents-scan.json
+  cp data/agents-scan.json.proof /opt/credits/data/ 2>/dev/null || true
 fi
 sudo cp credits.service credits-sources.service /etc/systemd/system/
 
