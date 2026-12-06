@@ -10,7 +10,9 @@ import (
 	"fmt"
 	"html"
 	"log/slog"
+	"math"
 	"net/http"
+	"net/url"
 	"sort"
 	"strconv"
 	"strings"
@@ -20,6 +22,7 @@ import (
 	"github.com/RudranshG07/some/internal/agent"
 	"github.com/RudranshG07/some/internal/config"
 	"github.com/RudranshG07/some/internal/engine"
+	"github.com/RudranshG07/some/internal/score"
 )
 
 type ShopFunc func(ctx context.Context, request string, excluded []string, emit agent.Emit) (*agent.Purchase, error)
@@ -31,6 +34,7 @@ type Bot struct {
 	Lock     *sync.Mutex // shared with the website so only one purchase runs at a time
 	Sources  []config.SourceConfig
 	SiteURL  string
+	Scores   *score.Store
 	Cooldown time.Duration // per chat, between purchases
 
 	client *http.Client
@@ -68,14 +72,25 @@ type button struct {
 	Data string `json:"callback_data"`
 }
 
-const intro = `<b>Credits</b> pays the sources behind an AI agent's purchase.
+// intro is the welcome and help text.
+func (b *Bot) intro() string {
+	site := strings.TrimSuffix(b.SiteURL, "/")
+	if site == "" {
+		site = "https://creditspay.duckdns.org"
+	}
+	return `<b>Credits</b>: the credit score for AI agent services.
 
-Tell me what to buy, for example:
-<i>Running shoes for flat feet under $150</i>
-<i>A laptop for coding under $1200</i>
-<i>A gardening gift for my mom under $60</i>
+Before your agent pays an x402 service, check it. Send a URL or a name:
+/check https://api.exa.ai/search
+/check weather
 
-The demo store stocks three products that fit your request. I pay five research sources over x402, pick one, measure which sources actually changed the decision, and pay everyone in one Hedera transaction. Products are invented and payments use test HBAR.`
+Each grade, A to F, comes with the reasons, the service's uptime and reports from agents that paid it, verified on-chain.
+
+/stats  what we found in the x402 directories
+/buy running shoes under $150  watch a shopping agent check its sources before paying, settled on Hedera testnet
+
+Add the check to your own agent: ` + site + `/docs`
+}
 
 // Run long-polls Telegram until ctx ends. No public URL is needed.
 func (b *Bot) Run(ctx context.Context) error {
@@ -96,6 +111,14 @@ func (b *Bot) Run(ctx context.Context) error {
 		return fmt.Errorf("telegram: %w", err)
 	}
 	slog.Info("telegram bot ready", "bot", "@"+me.Username)
+	_ = b.call(ctx, "setMyCommands", map[string]any{"commands": []map[string]string{
+		{"command": "check", "description": "Grade an x402 service by URL or name"},
+		{"command": "stats", "description": "What we found in the x402 directories"},
+		{"command": "buy", "description": "Watch a shopping agent check its sources, then buy"},
+		{"command": "help", "description": "How Credits works"},
+	}}, nil)
+	_ = b.call(ctx, "setMyDescription", map[string]any{"description": "Credits grades every paid AI agent service (x402) from A to F before your agent pays it. Send a URL or a name to check it."}, nil)
+	_ = b.call(ctx, "setMyShortDescription", map[string]any{"short_description": "The credit score for AI agent services. Check any x402 service before your agent pays it."}, nil)
 
 	var offset int64
 	for ctx.Err() == nil {
@@ -124,7 +147,7 @@ func (b *Bot) handle(ctx context.Context, u update) {
 		prev, ok := b.runs[key(chat, c.Message.MessageID)]
 		b.mu.Unlock()
 		if !ok {
-			b.send(ctx, chat, "That purchase is too old to rerun. Send a new request.", nil)
+			b.send(ctx, chat, "That purchase is too old to rerun. Send a new one with /buy.", nil)
 			return
 		}
 		switch {
@@ -140,24 +163,66 @@ func (b *Bot) handle(ctx context.Context, u update) {
 		return
 	}
 	text := strings.TrimSpace(m.Text)
+	cmd, arg := command(text)
 	switch {
 	case text == "":
-	case strings.HasPrefix(text, "/buy"):
-		if q := strings.TrimSpace(strings.TrimPrefix(text, "/buy")); q != "" {
-			b.purchase(ctx, m.Chat.ID, clip(q, 300), nil, "", false)
+	case cmd == "/buy":
+		if arg != "" {
+			b.purchase(ctx, m.Chat.ID, clip(arg, 300), nil, "", false)
 		} else {
-			b.send(ctx, m.Chat.ID, intro, nil)
+			b.send(ctx, m.Chat.ID, "Tell me what to buy, for example: <i>/buy noise-cancelling headphones under $300</i>", nil)
 		}
-	case strings.HasPrefix(text, "/"):
-		b.send(ctx, m.Chat.ID, intro, nil)
-	default:
+	case cmd == "/check":
+		b.check(ctx, m.Chat.ID, arg)
+	case cmd == "/stats":
+		b.stats(ctx, m.Chat.ID)
+	case cmd != "" || greeting(text):
+		b.send(ctx, m.Chat.ID, b.intro(), nil)
+	case shopping(text):
 		b.purchase(ctx, m.Chat.ID, clip(text, 300), nil, "", false)
+	default:
+		b.check(ctx, m.Chat.ID, text)
 	}
+}
+
+// command splits "/check@Credits_pay_bot weather" into "/check" and "weather".
+func command(text string) (string, string) {
+	if !strings.HasPrefix(text, "/") {
+		return "", ""
+	}
+	cmd, arg, _ := strings.Cut(text, " ")
+	if i := strings.IndexByte(cmd, '@'); i > 0 {
+		cmd = cmd[:i]
+	}
+	return strings.ToLower(cmd), strings.TrimSpace(arg)
+}
+
+func greeting(text string) bool {
+	switch strings.ToLower(strings.Trim(text, " !.?")) {
+	case "hi", "hello", "hey", "help", "start", "gm", "yo":
+		return true
+	}
+	return false
+}
+
+// shopping tells a purchase request ("buy me running shoes under $150")
+// from a service to check ("weather").
+func shopping(text string) bool {
+	t := strings.ToLower(text)
+	if strings.HasPrefix(t, "http://") || strings.HasPrefix(t, "https://") {
+		return false
+	}
+	for _, p := range []string{"buy ", "i want ", "i need ", "find me ", "get me ", "shop "} {
+		if strings.HasPrefix(t, p) {
+			return true
+		}
+	}
+	return strings.Contains(t, "$") || strings.Contains(t, " under ")
 }
 
 var stages = []string{
 	"Finding products that fit",
-	"Paying the research sources over x402",
+	"Checking credit, paying sources over x402",
 	"Screening sources for cheating",
 	"Deciding, then re-running without each source",
 	"Settling everyone in one Hedera transaction",
@@ -166,7 +231,7 @@ var stages = []string{
 
 func stageOf(event string) int {
 	switch event {
-	case "market", "paying", "paid":
+	case "market", "credit", "paying", "paid":
 		return 1
 	case "guard":
 		return 2
@@ -273,6 +338,9 @@ func (b *Bot) result(p *agent.Purchase, excluded []string, prevPick string) stri
 	}
 	fmt.Fprintf(&sb, "<b>Bought %s for $%.0f</b>\n%s\n\n", html.EscapeString(out.Pick.Name), out.Pick.PriceUSD, html.EscapeString(out.Reason))
 
+	for _, bl := range p.Blocked {
+		fmt.Fprintf(&sb, "<b>Not paid:</b> %s, grade %s. It was %s.\n\n", html.EscapeString(bl.Name), bl.Grade, html.EscapeString(bl.Reason))
+	}
 	sb.WriteString("<b>Who changed the decision</b>\n")
 	srcs := append([]engine.SourceResult{}, out.Sources...)
 	sort.SliceStable(srcs, func(i, j int) bool { return share(srcs[i]) > share(srcs[j]) })
@@ -293,6 +361,18 @@ func (b *Bot) result(p *agent.Purchase, excluded []string, prevPick string) stri
 			}
 			sb.WriteString(line + "\n")
 		}
+	}
+
+	if pool, n := sourcePool(out.Sources); pool > 0 {
+		each := pool / int64(n)
+		line := fmt.Sprintf("\n<b>Per call vs. by impact</b>\nSplit per call, every source would get %s", hbar(each))
+		for _, src := range out.Sources {
+			if src.Verdict.Flagged {
+				line += ", including " + html.EscapeString(src.Name) + ", which cheated"
+				break
+			}
+		}
+		sb.WriteString(line + ". Credits paid by impact instead.\n")
 	}
 
 	sb.WriteString("\n<b>One transaction paid everyone</b>\n")
@@ -423,6 +503,110 @@ func hbar(tinybar int64) string {
 func clip(s string, n int) string {
 	if r := []rune(s); len(r) > n {
 		return string(r[:n])
+	}
+	return s
+}
+
+// sourcePool is the commission paid to sources and how many sources were consulted.
+func sourcePool(srcs []engine.SourceResult) (int64, int) {
+	var pool int64
+	for _, s := range srcs {
+		pool += s.Payout
+	}
+	return pool, len(srcs)
+}
+
+// check replies with the credit score of a service URL, or the best matches for a name.
+func (b *Bot) check(ctx context.Context, chat int64, q string) {
+	if q == "" {
+		b.send(ctx, chat, "Send a service URL or name, for example: <i>/check weather</i>", nil)
+		return
+	}
+	if b.Scores == nil {
+		b.send(ctx, chat, "Scores are not loaded on this server yet.", nil)
+		return
+	}
+	var rs []score.Report
+	if strings.HasPrefix(q, "http://") || strings.HasPrefix(q, "https://") {
+		r, err := b.Scores.Check(ctx, q)
+		if err != nil {
+			b.send(ctx, chat, html.EscapeString(err.Error()), nil)
+			return
+		}
+		rs = []score.Report{r}
+	} else {
+		rs = b.Scores.Search(q, 5)
+	}
+	if len(rs) == 0 {
+		b.send(ctx, chat, "No listed x402 service matches <b>"+html.EscapeString(q)+"</b>. Send its full URL (https://...) and I will check it live.", nil)
+		return
+	}
+	var sb strings.Builder
+	for _, r := range rs {
+		name := r.Service
+		if name == "" {
+			name = r.Resource
+		}
+		fmt.Fprintf(&sb, "<b>%s  %d/100</b>  %s\n%s\n", r.Grade, r.Score, html.EscapeString(clip(name, 60)), html.EscapeString(clip(r.Resource, 90)))
+		var flags []string
+		for _, f := range r.Flags {
+			if !strings.HasPrefix(f, "price not checked") {
+				flags = append(flags, f)
+			}
+		}
+		if len(flags) == 0 {
+			sb.WriteString("Answers, can be paid, listing is clean")
+		} else {
+			sb.WriteString(html.EscapeString(strings.Join(flags, "; ")))
+		}
+		fmt.Fprintf(&sb, ". %d payers in 30 days.", r.Payers30)
+		if r.Uptime != nil && r.Uptime.Checks > 0 {
+			fmt.Fprintf(&sb, " Up in %d of %d recent checks.", r.Uptime.Up, r.Uptime.Checks)
+		}
+		fmt.Fprintf(&sb, "\n<a href=%q>Full credit report</a>\n\n", b.site()+"/s?url="+url.QueryEscape(r.Resource))
+	}
+	b.send(ctx, chat, strings.TrimSpace(sb.String()), nil)
+}
+
+func (b *Bot) site() string {
+	if s := strings.TrimSuffix(b.SiteURL, "/"); s != "" {
+		return s
+	}
+	return "https://creditspay.duckdns.org"
+}
+
+// stats replies with the headline findings of the last scan.
+func (b *Bot) stats(ctx context.Context, chat int64) {
+	if b.Scores == nil {
+		b.send(ctx, chat, "Scores are not loaded on this server yet.", nil)
+		return
+	}
+	s := b.Scores.Summary()
+	if s.Scanned == 0 {
+		b.send(ctx, chat, "No scan loaded yet.", nil)
+		return
+	}
+	pct := func(n int) int { return int(math.Round(100 * float64(n) / float64(s.Scanned))) }
+	var sb strings.Builder
+	fmt.Fprintf(&sb, "<b>The x402 directories, %s</b>\n\n", html.EscapeString(strings.SplitN(s.Finished, "T", 2)[0]))
+	fmt.Fprintf(&sb, "%s paid agent services listed (Coinbase and PayAI)\n", comma(s.Scanned))
+	fmt.Fprintf(&sb, "%d%% come from %d wallets, each behind hundreds of listings paid at most once\n", pct(s.Farmed), len(s.Farms))
+	fmt.Fprintf(&sb, "%d%% were paid at most once in 30 days\n", pct(s.ThinHistory+s.Unused))
+	fmt.Fprintf(&sb, "%s of the %s we called do not answer\n", comma(s.Dead), comma(s.Probed))
+	fmt.Fprintf(&sb, "%s cannot be paid\n", comma(s.Unpayable))
+	fmt.Fprintf(&sb, "%d hide instructions for AI agents\n", s.HiddenPrompt)
+	if len(s.Farms) > 0 {
+		f := s.Farms[0]
+		fmt.Fprintf(&sb, "\nThe biggest wallet alone: %s listings (%.0f%%), at %s.", comma(f.Listings), 100*f.Share, html.EscapeString(f.Host))
+	}
+	fmt.Fprintf(&sb, "\n\n<a href=%q>All findings</a>", b.site()+"/#scores")
+	b.send(ctx, chat, sb.String(), nil)
+}
+
+func comma(n int) string {
+	s := strconv.Itoa(n)
+	for i := len(s) - 3; i > 0; i -= 3 {
+		s = s[:i] + "," + s[i:]
 	}
 	return s
 }

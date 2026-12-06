@@ -16,6 +16,7 @@ import (
 	"github.com/RudranshG07/some/internal/engine"
 	"github.com/RudranshG07/some/internal/guard"
 	"github.com/RudranshG07/some/internal/influence"
+	"github.com/RudranshG07/some/internal/score"
 )
 
 // fakeAPI is a minimal Telegram Bot API: it hands out queued updates and records sent messages.
@@ -125,7 +126,8 @@ func fakeShop(calls *[][]string) ShopFunc {
 		}
 		out := &engine.Outcome{Request: request, Pick: pick, Reason: "Best measured noise cancelling.", Sources: srcs,
 			Payouts: []engine.Payout{{Role: "merchant", Label: "Northwind Audio", Tinybar: 275_000_000}}}
-		return &agent.Purchase{Outcome: out, SettleTx: "0.0.1@1.2", SettleURL: "https://hashscan.io/testnet/transaction/x", HCSSeq: 7, HCSURL: "https://hashscan.io/testnet/topic/0.0.2"}, nil
+		blocked := []score.Impact{{Name: "SpamWire", Grade: "F", Reason: "caught trying to trick the agent in 3 of 3 purchases"}}
+		return &agent.Purchase{Blocked: blocked, Outcome: out, SettleTx: "0.0.1@1.2", SettleURL: "https://hashscan.io/testnet/transaction/x", HCSSeq: 7, HCSURL: "https://hashscan.io/testnet/topic/0.0.2"}, nil
 	}
 }
 
@@ -143,7 +145,7 @@ func TestPurchaseAndRemoveFlow(t *testing.T) {
 	api.push(map[string]any{"message": map[string]any{"message_id": 1, "chat": map[string]any{"id": 42}, "text": "Buy me headphones under $300"}})
 	res := api.waitFor(t, "Bought Aurora ANC 700 for $289")
 	text := res["text"].(string)
-	for _, want := range []string{"LabBench: 100%, decisive, earned 0.101 ℏ", "TopPicks Daily: caught cheating", "Northwind Audio +2.75 ℏ", "Receipt #7 on HCS"} {
+	for _, want := range []string{"LabBench: 100%, decisive, earned 0.101 ℏ", "TopPicks Daily: caught cheating", "Northwind Audio +2.75 ℏ", "Receipt #7 on HCS", "Split per call, every source would get", "including TopPicks Daily, which cheated", "Not paid:</b> SpamWire, grade F"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("result missing %q:\n%s", want, text)
 		}
@@ -188,6 +190,6 @@ func TestNotShoppableReply(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	go bot.Run(ctx)
-	api.push(map[string]any{"message": map[string]any{"message_id": 1, "chat": map[string]any{"id": 5}, "text": "hi"}})
+	api.push(map[string]any{"message": map[string]any{"message_id": 1, "chat": map[string]any{"id": 5}, "text": "/buy hi"}})
 	api.waitForEdit(t, "What would you like to buy?")
 }
