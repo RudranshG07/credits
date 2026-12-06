@@ -25,7 +25,12 @@
   .wrap { display: grid; grid-template-columns: 13rem minmax(0, 46rem); gap: 3rem; padding: 0 clamp(1rem, 4vw, 3rem) 6rem; }
   aside { position: sticky; top: 0; align-self: start; padding-top: 3rem; font: 13px/2 var(--mono); }
   aside a { display: block; text-decoration: none; color: var(--dim); }
-  aside a:hover { color: var(--chalk); }
+  aside a:hover, aside a.on { color: var(--chalk); }
+  .jump { display: none; }
+  .snippet { position: relative; }
+  .snippet .copy { position: absolute; top: 0.5rem; right: 0.5rem; font: 12px/1 var(--mono); letter-spacing: -0.02em; text-transform: uppercase; background: var(--ink); color: var(--chalk); border: 1px solid var(--line); padding: 0.35rem 0.55rem; cursor: pointer; }
+  .snippet .copy:hover { border-color: var(--chalk); }
+  .snippet pre { padding-right: 5.2rem; }
   h1 { font: 400 clamp(2.4rem, 6vw, 4.2rem)/0.98 var(--display); letter-spacing: -0.04em; margin: 3rem 0 1rem; }
   h2 { font: 600 1.5rem/1.2 var(--display); letter-spacing: -0.02em; margin: 3.5rem 0 0.6rem; padding-top: 1rem; border-top: 1px solid var(--line); }
   h3 { font: 600 1.05rem/1.3 var(--display); margin: 1.8rem 0 0.4rem; }
@@ -39,7 +44,13 @@
   th { font: 12px/1.4 var(--mono); color: var(--dim); font-weight: 400; }
   .g { font: 600 1.1rem/1 var(--display); }
   .gA { color: #3fb950; } .gB { color: #8bc34a; } .gC { color: #d4a72c; } .gD { color: #e07b39; } .gF { color: #f85149; }
-  @media (max-width: 820px) { .wrap { grid-template-columns: 1fr; gap: 0; } aside { display: none; } }
+  @media (max-width: 820px) {
+    .wrap { grid-template-columns: 1fr; gap: 0; }
+    aside { display: none; }
+    .jump { display: flex; gap: 1rem; overflow-x: auto; padding: 1rem 0 0; font: 13px/1.4 var(--mono); }
+    .jump a { color: var(--dim); text-decoration: none; white-space: nowrap; }
+    .jump a.on { color: var(--chalk); }
+  }
 </style>
 </head>
 <body>
@@ -48,6 +59,18 @@
   <nav><a href="/s">Credit reports</a><a href="#mcp">MCP</a><a href="#api">API</a><a href="/openapi.json">OpenAPI</a><a href="https://t.me/Credits_pay_bot">Telegram</a></nav>
 </header>
 <div class="wrap">
+<nav class="jump" aria-label="On this page">
+  <a href="#start">Start here</a>
+  <a href="#js">JavaScript</a>
+  <a href="#go">Go</a>
+  <a href="#mcp">MCP</a>
+  <a href="#api">HTTP API</a>
+  <a href="#report">Report an outcome</a>
+  <a href="#badge">Badge</a>
+  <a href="#dispute">Disputes</a>
+  <a href="#grades">How grades work</a>
+  <a href="#proof">Proof on Hedera</a>
+</nav>
 <aside>
   <a href="#start">Start here</a>
   <a href="#js">JavaScript</a>
@@ -207,5 +230,45 @@ await report({ service, tx: txHash, result: "delivered", signature: await accoun
 <p>Source code: <a href="https://github.com/RudranshG07/some">github.com/RudranshG07/some</a>. Credits is in public beta: paid lookups settle in USDC on Base mainnet or in HBAR on Hedera testnet, grades go to the ERC-8004 Reputation Registry on Base, and reports are verified on mainnet chains (Base, Polygon, Arbitrum, Optimism, Solana) and Hedera.</p>
 </main>
 </div>
+<script>
+(function () {
+  const links = [...document.querySelectorAll("aside a, .jump a")];
+  const sections = [];
+  for (const a of links) {
+    const id = (a.getAttribute("href") || "").slice(1);
+    const node = id && document.getElementById(id);
+    if (node && !sections.includes(node)) sections.push(node);
+  }
+  function mark() {
+    let current = sections[0];
+    for (const s of sections) if (s.getBoundingClientRect().top <= 96) current = s;
+    const href = current ? "#" + current.id : "";
+    for (const a of links) a.classList.toggle("on", a.getAttribute("href") === href);
+  }
+  document.addEventListener("scroll", mark, { passive: true });
+  mark();
+
+  document.querySelectorAll("main pre").forEach((pre) => {
+    const wrap = document.createElement("div");
+    wrap.className = "snippet";
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "copy";
+    btn.textContent = "Copy";
+    btn.addEventListener("click", async () => {
+      const text = (pre.querySelector("code") || pre).textContent;
+      try {
+        await navigator.clipboard.writeText(text);
+        btn.textContent = "Copied";
+      } catch {
+        btn.textContent = "Copy failed";
+      }
+      setTimeout(() => { btn.textContent = "Copy"; }, 1600);
+    });
+    pre.replaceWith(wrap);
+    wrap.append(btn, pre);
+  });
+})();
+</script>
 </body>
 </html>

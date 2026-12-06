@@ -43,10 +43,27 @@ $("#u").value = agentID ? "agent " + agentID : target;
 $("#find").addEventListener("submit", (ev) => {
   ev.preventDefault();
   const v = $("#u").value.trim();
+<<<<<<< Updated upstream
   const id = v.match(/^(?:agent\s*#?\s*|#)?(\d+)$/i);
   if (id) location.href = "/a?id=" + id[1];
   else if (v) location.href = "/s?url=" + encodeURIComponent(/^https?:/i.test(v) ? v : "https://" + v);
+=======
+  if (!v) return;
+  if (/^https?:\/\//i.test(v) || /^[a-z0-9-]+(\.[a-z0-9-]+)+\//i.test(v)) {
+    location.href = "/s?url=" + encodeURIComponent(/^https?:/i.test(v) ? v : "https://" + v);
+    return;
+  }
+  location.href = "/?q=" + encodeURIComponent(v) + "#scores";
+>>>>>>> Stashed changes
 });
+function remember(url) {
+  if (!url) return;
+  try {
+    const prev = JSON.parse(localStorage.getItem("credits:recent") || "[]").filter((u) => u !== url);
+    prev.unshift(url);
+    localStorage.setItem("credits:recent", JSON.stringify(prev.slice(0, 6)));
+  } catch {}
+}
 
 function section(title, note, ...body) {
   return [el("h2", {}, title, note ? el("small", { text: note }) : ""), ...body];
@@ -159,6 +176,7 @@ function copyBtn(text, label) {
 
 function render(d) {
   const sc = d.score;
+  remember(sc.resource);
   const g = sc.grade || "N";
   const name = sc.service || new URL(sc.resource).hostname;
   document.title = `${g} ${sc.score}: ${name}, Credits credit report`;

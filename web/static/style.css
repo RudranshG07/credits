@@ -32,6 +32,7 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 
 .strip { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem 2rem; flex-wrap: wrap; padding: 1rem var(--side); position: relative; z-index: 2; }
 .links { display: flex; gap: 1.75rem; }
+.menu-btn { display: none; position: relative; z-index: 3; font-family: var(--mono); font-size: 0.85rem; letter-spacing: -0.03em; text-transform: uppercase; }
 .links a, .foot a { position: relative; }
 .links a::after, .foot a::after {
   content: ""; position: absolute; left: 0; right: 0; bottom: -2px; height: 1px; background: currentColor;
@@ -186,13 +187,13 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .cheat-try summary { cursor: pointer; }
 .scores { padding-bottom: clamp(3rem, 8vw, 6rem); }
 .scores-head { font: 400 clamp(2.4rem, 7vw, 6rem)/0.95 var(--display); letter-spacing: -0.04em; margin: clamp(2rem, 5vw, 4rem) var(--side) 0; max-width: 14ch; }
-.scores > .ask, .scores > .score-list, .scores > .scan-stats, .scores > .score-cols, .scores > .block { margin-left: var(--side); margin-right: var(--side); }
+.scores > .ask, .scores > .score-list, .scores > .scan-stats, .scores > .score-cols, .scores > .block, .scores > .recent, .scores > .grade-key { margin-left: var(--side); margin-right: var(--side); }
 .score-list { display: grid; gap: 0; margin-top: 0.8rem; }
 .srow { display: grid; grid-template-columns: 3rem minmax(0, 1fr) auto; gap: 0.2rem 1rem; padding: 0.8rem 0; border-bottom: 1px solid color-mix(in srgb, currentColor 18%, transparent); align-items: start; }
 .srow .grade { font: 400 2.2rem/1 var(--display); grid-row: span 2; }
 .srow.farm { grid-template-columns: 5.5rem minmax(0, 1fr) auto; }
 .srow.farm .grade { font-size: 1.6rem; }
-.srow .g-A { color: #0a8f2a; } .srow .g-B { color: #4f8f0a; } .srow .g-C { color: #b07a00; } .srow .g-D { color: #c4511b; } .srow .g-F { color: #e0201b; }
+.srow .g-A, .grade-key .g-A { color: #0a8f2a; } .srow .g-B, .grade-key .g-B { color: #4f8f0a; } .srow .g-C, .grade-key .g-C { color: #b07a00; } .srow .g-D, .grade-key .g-D { color: #c4511b; } .srow .g-F, .grade-key .g-F { color: #e0201b; }
 .srow .name { font-weight: 600; overflow-wrap: anywhere; }
 .srow .sc { font: 0.8rem/1.4 "IBM Plex Mono", ui-monospace, Menlo, monospace; text-align: right; white-space: pre; }
 .srow .why { grid-column: 2 / 4; font-size: 0.88rem; line-height: 1.45; opacity: 0.8; overflow-wrap: anywhere; }
@@ -289,7 +290,9 @@ table.split tr.top td:last-child { font-weight: 700; }
 
 @media (max-width: 759px) {
   .hero { min-height: 100svh; }
-  .links { display: none; }
+  .menu-btn { display: inline-flex; align-items: center; margin-left: auto; }
+  .links { display: none; flex-basis: 100%; flex-direction: column; gap: 0.9rem; }
+  .links.open { display: flex; }
   .cards { grid-template-columns: 1fr; }
   .rule { width: 14vw; }
   .source-row .cell { padding: 0.7rem 0.4rem 2rem; min-height: 7rem; }
@@ -322,9 +325,16 @@ table.split tr.top td:last-child { font-weight: 700; }
   .lede .w { opacity: 1; }
 }
 
+.recent { display: flex; flex-wrap: wrap; gap: 0.35rem 1rem; margin-top: 0.9rem; }
+.recent[hidden] { display: none; }
+.recent a { text-decoration: underline; text-underline-offset: 2px; overflow-wrap: anywhere; }
+.grade-key { display: flex; flex-wrap: wrap; gap: 0.25rem 0.9rem; margin-top: 1rem; }
+.score-list .more { margin-top: 0.9rem; justify-self: start; }
+.snippet { position: relative; }
+.snippet .copy-snip { position: absolute; top: 0.45rem; right: 0.45rem; z-index: 1; font-size: 0.75rem; }
 .builder-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 1rem 1.5rem; margin-top: 1rem; }
 .builder-grid h3 { font: 600 1rem/1.3 var(--display); margin: 0 0 0.4rem; }
-.builder-grid pre { margin: 0; padding: 0.8rem 0.9rem; background: color-mix(in srgb, currentColor 7%, transparent); font: 0.8rem/1.5 "IBM Plex Mono", ui-monospace, Menlo, monospace; overflow-x: auto; }
+.builder-grid pre { margin: 0; padding: 0.8rem 4.6rem 0.8rem 0.9rem; background: color-mix(in srgb, currentColor 7%, transparent); font: 0.8rem/1.5 "IBM Plex Mono", ui-monospace, Menlo, monospace; overflow-x: auto; }
 .block-head a.bullet { color: inherit; }
 
 .hero-ask { position: relative; z-index: 22; margin: clamp(1.2rem, 3vw, 2.2rem) 0 0; padding: 1rem var(--side) 1.1rem; max-width: calc(52rem + 2 * var(--side)); background: rgba(13, 13, 13, 0.9); display: grid; gap: 0.6rem; animation: rise 1.1s 0.3s var(--ease) both; }

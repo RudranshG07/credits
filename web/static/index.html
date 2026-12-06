@@ -32,8 +32,14 @@
   <div class="field" data-seed="3" data-field="hero" aria-hidden="true"></div>
   <header class="strip">
     <span class="bullet">Credits</span>
+<<<<<<< Updated upstream
     <span class="bullet" id="netLabel">Base and Hedera</span>
     <nav class="links" aria-label="Sections">
+=======
+    <span class="bullet" id="netLabel">Hedera testnet</span>
+    <button class="menu-btn" id="menuBtn" type="button" aria-expanded="false" aria-controls="siteLinks">Menu</button>
+    <nav class="links" id="siteLinks" aria-label="Sections">
+>>>>>>> Stashed changes
       <a href="#about">How it works</a>
       <a href="#scores">Scores</a>
       <a href="/docs">Docs</a>
@@ -91,7 +97,9 @@
       <button class="btn-neon big" type="submit">Check ↗</button>
     </div>
   </form>
-  <div id="scoreResults" class="score-list"></div>
+  <div id="recentChecks" class="recent mono" hidden></div>
+  <a class="grade-key mono" href="/docs#grades"><span class="g-A">A</span> safe <span class="g-B">B</span> fine <span class="g-C">C</span> care <span class="g-D">D</span> blocked <span class="g-F">F</span> do not pay</a>
+  <div id="scoreResults" class="score-list" aria-live="polite"></div>
 
   <div class="scan-stats" id="scanStats"></div>
 
