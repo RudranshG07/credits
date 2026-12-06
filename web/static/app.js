@@ -1,8 +1,6 @@
 "use strict";
 
-/* ---------- helpers ---------- */
-// The homepage and /agent share this file and each has only some of the
-// elements; a missing one is a harmless stand-in instead of an error.
+
 const NONE = new Proxy(function () {}, {
   get: (_, k) => (k === Symbol.toPrimitive ? () => "" : k === "textContent" || k === "value" || k === "innerHTML" ? "" : NONE),
   set: () => true,
